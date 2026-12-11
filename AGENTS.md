@@ -121,8 +121,9 @@ script puts "user" back itself. Before any make-app run, look at which folder ev
   (electron-builder: ask before the download; the icon is there already and needed no
   download).
 - THE REPOSITORY (2026-12-11): the editor's folder is a git repository, branch `main`, and
-  `origin` is a repository on the owner's own GitHub account (made private; the owner opens
-  it). Commits carry that account's no-reply address, set for THIS repository only (`git
+  `origin` is a repository on the owner's own GitHub account. IT IS PUBLIC since 2026-12-11
+  (release v0.1.8), so A PUSH IS A PUBLICATION: push only what the owner asked to have
+  published, and say what is going up. Commits carry that account's no-reply address, set for THIS repository only (`git
   config --local`): never a work address, and GitHub is set to refuse a push that would show
   the real one. Before every commit: `node packaging/check-public.mjs`, then look at what is
   staged. A push is typed into the owner's own terminal, where the sign-in is theirs; never
