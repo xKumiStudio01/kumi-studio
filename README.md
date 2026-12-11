@@ -13,7 +13,7 @@
 Cut, title, color and mix a video by hand. If you use Claude Code or Codex, it can work in the<br>
 same project with you: circle what you want changed, and every change it makes is one Undo away.
 
-[Download for Windows](../../releases/latest) · [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
+[Download for Windows](../../releases/latest/download/Kumi.Studio.0.1.8.Windows.zip) · [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
 
 </div>
 
