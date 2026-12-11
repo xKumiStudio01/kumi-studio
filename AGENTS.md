@@ -134,6 +134,16 @@ script puts "user" back itself. Before any make-app run, look at which folder ev
   private and nobody else has it: rewrite here, delete the repository on GitHub, create it
   again, push (done once, on 2026-12-11, for the old account name; a deletion is confirmed
   with the owner first). Once it is public that way is closed: ask the owner what to do.
+- A RELEASE (as 0.1.8 was made, 2026-12-11): on the repository's Releases page, a new release
+  with the tag `v<version>` on `main`, the title "Kumi Studio <version>", and TWO files: the
+  zip make-app wrote and `dist/ffmpeg-source/ffmpeg-6.1.1.tar.xz`. The text says how to start
+  it, how to get past the blue Windows box, and why the second file is there. GITHUB WRITES
+  THE ZIP'S NAME WITH DOTS (`Kumi.Studio.0.1.8.Windows.zip`: blanks and brackets go): name
+  it that way in the text. A file over 10 MB cannot be attached by an AI's browser tool: the
+  owner drags the zip onto the form. After publishing, hold the sha256 GitHub shows beside
+  each file against ours, and open `releases/latest` (the front page's Download link). The
+  release was published while the repository was still private, so all of this could be
+  looked at before anyone else saw it; do the same next time with a draft.
 - WHERE THE EDITOR LIVES is written in ONE place: `"homepage"` in package.json. make-app puts
   it wherever a text has `{HOME}`: READ ME FIRST.txt ("WHERE IT LIVES", and the FFmpeg
   sentence, which names `{HOME}/releases`), THIRD-PARTY.txt (the editor's own source, and
