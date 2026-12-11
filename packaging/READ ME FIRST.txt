@@ -1,0 +1,75 @@
+{NAME}   version {VERSION}, built {BUILT}   (Windows 10 or 11, 64-bit)
+
+TO START
+  Double-click "{NAME}.exe" in this folder.
+  Nothing gets installed and no internet is needed. Keep this folder anywhere you like: the
+  desktop, Documents, a USB drive. Keep the whole folder together; the program needs the other
+  files in it. To have it in easy reach, right-click "{NAME}.exe" and choose
+  "Pin to taskbar" or "Send to > Desktop (create shortcut)".
+
+IF WINDOWS SHOWS A BLUE BOX: "Windows protected your PC"
+  Windows shows that for programs it has not seen before when they came over the internet.
+  Click "More info", then "Run anyway". Only do that if you got this folder from someone you
+  trust.
+
+WHAT IT KEEPS, AND WHERE
+  - Your projects are files ending in .vedit, wherever you save them. Your footage is never
+    moved, changed or deleted; a project only remembers where the files are.
+  - Your own styles, keyboard shortcuts, export presets, LUTs and rules for the AI: the "user" folder here,
+    so they travel with this folder.
+  - Things it can make again (previews, lighter copies of heavy files, version history, the
+    safety copy of unsaved work): %APPDATA%\{NAME} on this PC.
+  - The list of projects you opened lately (the start screen shows it): also there, on this
+    PC only. It never travels with this folder.
+  - It is that one place however the editor is started, by you or by an AI chat. (Until this
+    version, an editor opened from inside the Claude desktop app kept these apart, in a place
+    of that app's own. The first start of this version with no other editor open brings them
+    together; where both had a setting, the one you used last stays.)
+
+AN AI HELPER IS OPTIONAL
+  The editor is complete without one. If you have Claude Code or Codex on this PC, the
+  "Working with AI" panel on the right can hand your notes to it: set "New notes go to",
+  leave your notes while you watch the edit, then press "Send notes".
+  The editor finds the AI program by itself; it must be signed in once. Using an AI costs
+  whatever that AI's own plan costs. The editor itself is free.
+
+SPEECH TO TEXT (captions from speech, the transcript)
+  {SPEECH}
+
+THE GUIDE
+  "Guide\Guide.md" is the full guide, with pictures in "Guide\docs". It opens in Notepad or any
+  text editor. Inside the editor, F1 lists every keyboard shortcut.
+
+WHERE IT LIVES
+  {HOME}
+  Newer copies are there under "Releases", and so is the program's source code. "Issues" on
+  that page is the place to say that something does not work.
+
+WHEN YOU GET A NEWER COPY
+  Nothing has to be set up again, and your projects are not touched.
+  1. Close the editor. Rename this folder, for example to "{NAME} old".
+  2. Unzip the newer copy to the same place, under the same name as before.
+  3. Copy the "user" folder from the old folder into the new one (say yes to replacing).
+  4. Start it. When all is well, delete the old folder.
+  Same name in the same place means an AI helper that was connected stays connected.
+
+IF YOUR OLD COPY WAS CALLED "VIDEO EDITOR"
+  That was this editor's name until it became {NAME}. Do as above, but:
+  - This folder has a new name. Leave it; do not rename it to the old one.
+  - Close the old editor BEFORE you start {NAME} for the first time. It then takes over your
+    settings, your list of recent projects, the version history and the previews by itself.
+    (If the old one was still open, nothing is taken over.)
+  - Copy the "user" folder across, as always.
+  - An AI helper that was connected to the old folder has to be connected again, to this one
+    (the guide says how: "Connecting Claude Code or Codex").
+
+TO REMOVE IT
+  Close the editor and delete this folder. To also remove its previews and history, delete the
+  folder %APPDATA%\{NAME} (paste that into the address bar of a File Explorer window).
+
+FREE SOFTWARE, AND WHOSE WORK IS IN IT
+  {NAME} is free software under the GNU General Public License, version 3 or later: you may use
+  it, copy it, change it and pass it on, and it comes with no warranty. What you make with it is
+  yours. It reads and exports video with FFmpeg (ffmpeg.org), which has the same licence;
+  FFmpeg's source code is offered next to every download of {NAME} ({HOME}/releases).
+  The details and every licence text are in the "licenses" folder: start with THIRD-PARTY.txt.

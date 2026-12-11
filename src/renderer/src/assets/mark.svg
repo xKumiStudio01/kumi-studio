@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3a55"/><stop offset="1" stop-color="#161d29"/></linearGradient></defs>
+<rect x="8" y="8" width="240" height="240" rx="54" fill="url(#tile)" stroke="#42547a" stroke-width="3"/>
+<polygon points="123.00,46.55 100.25,105.24 37.40,108.74 86.19,148.51 70.10,209.36 123.00,175.25" fill="#e9f2fc"/>
+<polygon points="133.00,46.55 155.75,105.24 218.60,108.74 169.81,148.51 185.90,209.36 133.00,175.25" fill="#85b7eb"/>
+</svg>

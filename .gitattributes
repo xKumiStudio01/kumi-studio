@@ -1,0 +1,3 @@
+# Every file goes in exactly as it is on disk: no line-ending conversion.
+# (Suites hold some made files against their drawing byte for byte.)
+* -text

@@ -1,0 +1,14 @@
+This folder holds what is yours in the editor and does not belong to one project:
+
+  styles.json           your saved looks for titles and captions
+  keys.json             your own keyboard shortcuts (only the ones you changed)
+  export-presets.json   your own export presets
+  templates.json        groups of clips you saved for reuse
+  guides.json           your own guides for the picture
+  luts\                 the LUT files you added
+
+The files appear when you first save something of that kind. Because they are here, next to
+the program, they travel with this folder to another PC.
+
+If you delete this "user" folder, the editor keeps these files in your Windows account
+instead (%APPDATA%\{NAME}).

@@ -1,0 +1,36 @@
+{
+  "name": "video-editor",
+  "productName": "Kumi Studio",
+  "version": "0.1.8",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "description": "A free desktop video editor. Edit alone, or side by side with an AI.",
+  "homepage": "https://github.com/xKumiStudio01/kumi-studio",
+  "repository": { "type": "git", "url": "git+https://github.com/xKumiStudio01/kumi-studio.git" },
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.3.3",
+    "electron-vite": "^6.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true,
+    "electron@45.3.3": true
+  }
+}

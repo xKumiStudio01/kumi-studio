@@ -1,0 +1,79 @@
+{NAME} {VERSION}: whose work is in it, and under which licence
+
+THE EDITOR ITSELF
+  Copyright (C) 2026 the {NAME} authors.
+  {NAME} is free software: you may use it, copy it, change it and pass it on under the terms
+  of the GNU General Public License as published by the Free Software Foundation, either
+  version 3 of the License, or (at your option) any later version.
+  It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+  The full text: "LICENSE (this editor, GPL v3).txt" in this folder.
+  Its source code: {HOME}
+  The licence is about the program. The videos you make with it and your project files are
+  yours alone.
+
+  One file of the editor is a port of FFmpeg code: the compressor of the preview
+  (resources\app\out\renderer\assets\compressor.worklet-....js, a readable file), ported
+  from FFmpeg's libavfilter/af_sidechaincompress.c:
+    Copyright (C) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen and others
+    Copyright (c) 2015 Paul B Mahol
+  FFmpeg's file is under the GNU Lesser General Public License 2.1 or later; as that licence
+  allows (its section 3), the port is under the GNU General Public License 3 or later.
+
+The editor is put together with the parts below. Each keeps its own licence; the files named
+here are in this "licenses" folder.
+
+Electron 45  (the program shell: Chromium and Node.js)
+  MIT licence, plus the licences of the many parts inside Chromium.
+  Electron LICENSE.txt, LICENSES.chromium.html
+  The program file "{NAME}.exe" is Electron's own program. Only the icon and the words
+  Windows shows about it (its name, its version) were replaced with this editor's.
+  https://www.electronjs.org
+
+FFmpeg 6.1.1, the "essentials" build from www.gyan.dev  (reads, converts and exports video and sound)
+  GNU General Public License, version 3. A separate program, included unchanged:
+  resources\app\node_modules\ffmpeg-static\ffmpeg.exe
+  FFmpeg LICENSE (GPL v3).txt
+  FFmpeg build README.txt: the builder's own note. It names the FFmpeg source this build was
+  made from and the versions of the libraries built into it (a few that come with the tools
+  it was built with, such as zlib and bzip2, are named without a version).
+  Where its source is:
+    Next to this editor's own download: FFmpeg's source code for this build, the file
+      "ffmpeg-6.1.1.tar.xz", is published on the same page as every download of {NAME}:
+      {HOME}/releases
+      (sha256 8684f4b00f94b85461884c3719382f1261f0d9eb3d59640a1f4ac0873616f968)
+      If you pass this copy on, pass that file on with it or say where that page is.
+    FFmpeg, the exact state it was built from:  https://github.com/FFmpeg/FFmpeg/commit/e38092ef93
+    The same archive at FFmpeg's own home:      https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz
+    The build itself, as its builder published it: https://github.com/GyanD/codexffmpeg/releases/tag/6.1.1
+  Built into it, each under its own licence, among others: x264, x265, Xvid, vid.stab and
+  Rubber Band (GNU GPL); LAME, FriBidi, GnuTLS and others (GNU LGPL); libvpx, libaom, Opus,
+  Vorbis, Theora, WebP, libass, FreeType, HarfBuzz, zlib and others (BSD, ISC, MIT and similar). The
+  build README lists them. Their sources are with their own projects; neither this copy nor
+  the archive above carries them.
+
+ffprobe 6.1.1  (an FFmpeg program; tells the editor what is in a media file)
+  From the SAME build as the ffmpeg.exe above: taken from the builder's own
+  ffmpeg-6.1.1-essentials_build.zip, in which ffmpeg.exe is byte for byte the one in this copy.
+  GNU General Public License, version 3. A separate program, included unchanged:
+  resources\tools\ffprobe\ffprobe.exe
+  Next to it: the licence text, the builder's README, and "WHERE THIS IS FROM.txt" with the
+  address it was taken from and its checksums. Its source is the source named above.
+
+ffmpeg-static  (the small package that carries ffmpeg.exe)
+  GPL-3.0-or-later.
+
+React 19 and React DOM, with its Scheduler  (draw the editor's window)
+  Copyright (c) Meta Platforms, Inc. and affiliates. MIT licence. React LICENSE.txt
+
+whisper.cpp and the Whisper "small.en" speech model  (speech to text; only if the folder
+resources\tools\whisper is in this copy)
+  whisper.cpp: MIT licence. whisper.cpp LICENSE.txt
+  https://github.com/ggml-org/whisper.cpp
+  The model: from OpenAI's Whisper, MIT licence. Whisper model LICENSE (OpenAI).txt
+  https://github.com/openai/whisper
+
+Speech to text also uses the Microsoft Visual C++ runtime that is already part of most Windows
+PCs; it is not included here.
+
+FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.

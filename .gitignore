@@ -1,0 +1,23 @@
+# What is NOT part of the public source. packaging/check-public.mjs reads this same list.
+# Only these simple forms are used here: /name and /folder/ (from the top), *.ext (anywhere).
+
+# made by "npm install" and by the build
+/node_modules/
+/out/
+/dist/
+
+# fetched once per PC: ffprobe (packaging/get-ffprobe.mjs), the speech engine and its model
+/tools/ffprobe/
+/tools/whisper/
+
+# a person's own styles, shortcuts, presets, templates, rules and LUTs
+/user/
+
+# working notes, working pictures and footage-bound tests of whoever builds the editor
+/PLAN.md
+/private/
+/tests/real/
+
+# local settings and leftovers
+/.claude/
+*.log
