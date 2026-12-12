@@ -1422,8 +1422,11 @@ has it once more as `NAME`, because that file runs without the rest.
   after). The name picture is a `<picture>` with the dark one for a dark page; the download
   link is `../../releases/latest/download/Kumi.Studio.<version>.Windows.zip`, which starts
   the zip itself (the owner, sent to the release page, took "Source code" by mistake) and
-  works on GitHub without the account's name in it. IT NAMES THE VERSION: with every release,
-  change it in README.md in the same push, and try it once the release is published.
+  works on GitHub without the account's name in it. It is a BUTTON: the picture
+  `docs/download-button.svg` (the editor's accent colour, written by hand; the owner could
+  not find the plain link in a row of five). THE LINK AND THE BUTTON'S SECOND LINE NAME THE
+  VERSION AND THE SIZE: with every release, change both in the same push, and try the button
+  once the release is published.
   THE TABLE "What is in it" IS A PROMISE: when a feature goes or changes, change its row.
   It is written as plain `<table>` rows: GitHub draws an empty strip above a table whose
   heading row is empty. THE PAGE ON GITHUB IS READ BY PEOPLE WHO DOWNLOADED THE ZIP, not only

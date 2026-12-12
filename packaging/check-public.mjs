@@ -83,7 +83,7 @@ for (const f of files) {
 
 // ---- docs/ is the guide's pictures and nothing else
 const guide = fs.existsSync(path.join(ROOT, 'README.md')) ? fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8') : ''
-const shown = new Set([...guide.matchAll(/\bdocs\/([\w.-]+\.(?:png|jpe?g|gif))/g)].map((m) => m[1]))
+const shown = new Set([...guide.matchAll(/\bdocs\/([\w.-]+\.(?:png|jpe?g|gif|svg))/g)].map((m) => m[1]))
 for (const f of files) {
   const r = rel(f)
   if (r.startsWith('docs/') && !shown.has(r.slice(5))) found.push(`${r}: the guide does not show it. Only the guide's pictures belong in docs/ (working pictures: private/).`)
