@@ -42,8 +42,10 @@ same project with you: circle what you want changed, and every change it makes i
 
 **No account, no sign-in, no setup program.** It runs on Windows 10 and 11 (64-bit): unzip the
 download and double-click `Kumi Studio.exe`. The program is not signed, so the first time Windows
-shows a blue "Windows protected your PC" box: click **More info**, then **Run anyway**. The editor
-itself sends nothing anywhere; an AI is only ever one you started yourself.
+shows a blue "Windows protected your PC" box: click **More info**, then **Run anyway**. If a
+smaller window then asks on every start whether you want to run the file, untick **Always ask
+before opening this file** once and click **Run**. The editor itself sends nothing anywhere; an
+AI is only ever one you started yourself.
 
 The rest of this page is the guide. A copy of it comes with the download and is written for the
 download: where the two differ (how to start the editor, how to connect a chat), go by that copy.

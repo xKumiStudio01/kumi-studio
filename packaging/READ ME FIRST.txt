@@ -11,6 +11,8 @@ IF WINDOWS SHOWS A BLUE BOX: "Windows protected your PC"
   Windows shows that for programs it has not seen before when they came over the internet.
   Click "More info", then "Run anyway". Only do that if you got this folder from someone you
   trust.
+  If a smaller window ("Open File - Security Warning") then asks on every start whether you
+  want to run the file: untick "Always ask before opening this file" once and click "Run".
 
 WHAT IT KEEPS, AND WHERE
   - Your projects are files ending in .vedit, wherever you save them. Your footage is never
