@@ -145,11 +145,14 @@ try {
   await reload()
   const ask = () =>
     evaluate(`(() => { const e = document.querySelector('.start-link'); if (!e) return null; const fits = [...document.querySelectorAll('.start button, .start h1, .start label')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5 }); return { text: e.textContent, buttons: [...e.querySelectorAll('button')].map((b) => b.textContent.trim()), fits } })()`)
+  // (an answer goes through several calls of reg.exe: wait for the question to go, not for a fixed time)
+  const answered = async () => { for (let i = 0; i < 40 && (await ask()) !== null; i++) await sleep(200) }
   let a = await ask()
   check('nobody was asked and nothing is set: the start screen asks, with a yes and a no', !!a && /double-click/.test(a.text) && a.buttons.join() === 'Yes, set it up,No, thanks', a && a.buttons.join(' | '))
   check('and everything on the start screen still fits the window', !!a && a.fits)
   await shot('filelink-start')
   await click('[data-start="link-yes"]')
+  await answered()
   check('Yes sets it up, and the question is gone', (await ask()) === null && valueOf(ENDING) === path.basename(KIND) && (await act('getFileLink')).state === 'ours')
   await reload()
   check('it is not asked again at the next start', (await ask()) === null && (await evaluate(`!!document.querySelector('.start')`)))
@@ -159,6 +162,7 @@ try {
   a = await ask()
   check('(asked afresh)', !!a)
   await click('[data-start="link-no"]')
+  await answered()
   check('No writes nothing into Windows and is remembered', (await ask()) === null && valueOf(ENDING) === null && (await act('getFileLink')).answer === 'no')
   await reload()
   check('after a no it is never asked again', (await ask()) === null)
@@ -170,6 +174,9 @@ try {
   await evaluate(`window.api.testFileLink({ ask: false, forget: true })`).catch(() => {})
   await evaluate(`window.api.testStart(false)`).catch(() => {})
   await evaluate(`window.api.setStartShown(${startBefore.atStart !== false})`).catch(() => {})
+  // (the page remembers from its last load whether the start screen was up at the start: load
+  // it once more, now that a test copy starts without it again, as the next suite expects)
+  await reload().catch(() => {})
   await act('showStart', { on: false }).catch(() => {})
   await evaluate(`(() => { const b = [...document.querySelectorAll('.rightcol button')].find((x) => x.textContent.trim() === 'AI'); if (b) b.click(); return 1 })()`).catch(() => {})
   reg('delete', KIND, '/f')
