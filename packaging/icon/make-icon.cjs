@@ -7,6 +7,8 @@
 //   src/renderer/public/icon.ico     the icon: 16, 24, 32 and 48 pixels as plain bitmaps, 64, 128
 //                                    and 256 as PNG. The window uses it, and make-app puts it
 //                                    into the program file.
+//   src/renderer/public/project.ico  the icon a project file (.vedit) wears in Windows: the
+//                                    same sizes. main/filetype.ts names it in the registry.
 //   src/renderer/src/assets/mark.svg the mark for the start screen
 //   docs/kumi-studio-dark.png        the name beside the mark, for the top of the guide: light
 //   docs/kumi-studio-light.png       letters for a dark page, dark letters for a light page
@@ -14,7 +16,7 @@
 const { app, BrowserWindow } = require('electron')
 const fs = require('fs')
 const path = require('path')
-const { markSvg } = require('./mark.cjs')
+const { markSvg, fileSvg } = require('./mark.cjs')
 
 const ROOT = path.resolve(__dirname, '..', '..')
 const NAME = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).productName
@@ -76,15 +78,18 @@ app.whenReady().then(async () => {
     const sizes = [...BITMAPS, ...PNGS]
     const made = await win.webContents.executeJavaScript(`(async () => {
       const svgs = ${JSON.stringify(Object.fromEntries(sizes.map((s) => [s, markSvg(s)])))}
+      const sheets = ${JSON.stringify(Object.fromEntries(sizes.map((s) => [s, fileSvg(s)])))}
       const NAME = ${JSON.stringify(NAME)}
       const load = async (svg) => { const img = new Image(); img.src = 'data:image/svg+xml;base64,' + btoa(svg); await img.decode(); return img }
       const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s) }
-      const out = { icons: {}, names: {} }
-      for (const size of Object.keys(svgs).map(Number)) {
-        const c = document.createElement('canvas'); c.width = c.height = size
-        const g = c.getContext('2d', { willReadFrequently: true })
-        g.drawImage(await load(svgs[size]), 0, 0, size, size)
-        out.icons[size] = { png: c.toDataURL('image/png').split(',')[1], rgba: b64(g.getImageData(0, 0, size, size).data) }
+      const out = { icons: {}, files: {}, names: {} }
+      for (const [from, to] of [[svgs, out.icons], [sheets, out.files]]) {
+        for (const size of Object.keys(from).map(Number)) {
+          const c = document.createElement('canvas'); c.width = c.height = size
+          const g = c.getContext('2d', { willReadFrequently: true })
+          g.drawImage(await load(from[size]), 0, 0, size, size)
+          to[size] = { png: c.toDataURL('image/png').split(',')[1], rgba: b64(g.getImageData(0, 0, size, size).data) }
+        }
       }
       // the name beside the mark, twice the size it is shown at
       const [first, ...rest] = NAME.split(' ')
@@ -105,20 +110,23 @@ app.whenReady().then(async () => {
         out.names[kind] = c.toDataURL('image/png').split(',')[1]
       }
       // a sheet to look at
-      const S = document.createElement('canvas'); S.width = 1240; S.height = 620
+      const S = document.createElement('canvas'); S.width = 1240; S.height = 900
       const g = S.getContext('2d')
-      g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, 620, 620); g.fillStyle = '#f1f3f5'; g.fillRect(620, 0, 620, 620)
+      g.fillStyle = '#1f1f1f'; g.fillRect(0, 0, 620, 900); g.fillStyle = '#f1f3f5'; g.fillRect(620, 0, 620, 900)
       for (const side of [0, 1]) {
         let x = side * 620 + 20
         for (const size of [256, 128, 64, 48, 32, 24, 16]) { const img = new Image(); img.src = 'data:image/png;base64,' + out.icons[size].png; await img.decode(); g.drawImage(img, x, 20 + 256 - size); x += size + 14 }
         const n = new Image(); n.src = 'data:image/png;base64,' + out.names[side ? 'light' : 'dark']; await n.decode()
         g.drawImage(n, side * 620 + 20, 320, n.width / 2, n.height / 2)
         g.drawImage(n, side * 620 + 20, 430)
+        x = side * 620 + 20
+        for (const size of [256, 128, 64, 48, 32, 24, 16]) { const img = new Image(); img.src = 'data:image/png;base64,' + out.files[size].png; await img.decode(); g.drawImage(img, x, 620 + 256 - size); x += size + 14 }
       }
       out.sheet = S.toDataURL('image/png').split(',')[1]
       return out
     })()`)
-    const pictures = sizes.map((size) => ({ size, data: BITMAPS.includes(size) ? bitmap(size, Buffer.from(made.icons[size].rgba, 'base64')) : Buffer.from(made.icons[size].png, 'base64') }))
+    const picturesOf = (set) => sizes.map((size) => ({ size, data: BITMAPS.includes(size) ? bitmap(size, Buffer.from(set[size].rgba, 'base64')) : Buffer.from(set[size].png, 'base64') }))
+    const pictures = picturesOf(made.icons)
     const write = (rel, data) => {
       const file = path.join(ROOT, rel)
       fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -126,6 +134,7 @@ app.whenReady().then(async () => {
       console.log(`wrote ${rel} (${data.length} bytes)`)
     }
     write('src/renderer/public/icon.ico', icoFile(pictures))
+    write('src/renderer/public/project.ico', icoFile(picturesOf(made.files)))
     write('src/renderer/src/assets/mark.svg', markSvg(256))
     write('docs/kumi-studio-dark.png', Buffer.from(made.names.dark, 'base64'))
     write('docs/kumi-studio-light.png', Buffer.from(made.names.light, 'base64'))

@@ -27,8 +27,9 @@ import { Bridge, startBridge } from './bridge'
 import { cleanRules } from '../shared/rules'
 import { PRODUCT } from '../shared/product'
 import { adoptFolder } from './paths'
+import { linkState, setLink } from './filetype'
 import { arrived, inside, joinFolder, privateRoots, settle } from './place'
-import { MAX_RECENT, RecentProject, StartInfo, withRecent, withoutRecent } from '../shared/start'
+import { FileLink, MAX_RECENT, RecentProject, StartInfo, withRecent, withoutRecent } from '../shared/start'
 import { AGENT_NAMES, AgentKind, findAgent, hideAgents, loginScript, notePrompt, runAgent } from './agent'
 
 // a project file named on the command line ("Kumi Studio.exe" "C:\...\my film.vedit")
@@ -110,13 +111,16 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
 // exportWith: who makes the video file of an export, where the owner chose, per kind of file
 // ('cpu' = the processor, 'gpu' = the graphics card). Not chosen = CARD_BY_DEFAULT (in a test
 // copy: the processor, so the suites measure the same thing on every computer).
-type Settings = { aiHelper: Helper; hideKeys?: boolean; notesNow?: boolean; noStart?: boolean; exportWith?: Partial<ExportUse> }
+// fileLink: what the owner answered when asked whether a double-click on a project file should
+// start the editor (main/filetype.ts). 'yes' = this copy keeps the entry in Windows right, also
+// after its folder was moved; 'no' = never asked again; missing = not asked yet.
+type Settings = { aiHelper: Helper; hideKeys?: boolean; notesNow?: boolean; noStart?: boolean; exportWith?: Partial<ExportUse>; fileLink?: 'yes' | 'no' }
 const exportUse = (kind: CardKind): 'gpu' | 'cpu' => settings.exportWith?.[kind] ?? (process.env.VEDIT_TEST ? 'cpu' : CARD_BY_DEFAULT[kind])
 const picked = (v: unknown): 'gpu' | 'cpu' | undefined => (v === 'gpu' || v === 'cpu' ? v : undefined)
 function readSettings(): Settings {
   try {
     const s = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'))
-    return { aiHelper: s.aiHelper === 'claude' || s.aiHelper === 'codex' ? s.aiHelper : 'off', ...(s.hideKeys === true ? { hideKeys: true } : {}), ...(s.notesNow === true ? { notesNow: true } : {}), ...(s.noStart === true ? { noStart: true } : {}), ...(picked(s.exportWith?.h264) || picked(s.exportWith?.hevc) ? { exportWith: { ...(picked(s.exportWith.h264) ? { h264: picked(s.exportWith.h264) } : {}), ...(picked(s.exportWith.hevc) ? { hevc: picked(s.exportWith.hevc) } : {}) } } : {}) }
+    return { aiHelper: s.aiHelper === 'claude' || s.aiHelper === 'codex' ? s.aiHelper : 'off', ...(s.hideKeys === true ? { hideKeys: true } : {}), ...(s.notesNow === true ? { notesNow: true } : {}), ...(s.noStart === true ? { noStart: true } : {}), ...(s.fileLink === 'yes' || s.fileLink === 'no' ? { fileLink: s.fileLink } : {}), ...(picked(s.exportWith?.h264) || picked(s.exportWith?.hevc) ? { exportWith: { ...(picked(s.exportWith.h264) ? { h264: picked(s.exportWith.h264) } : {}), ...(picked(s.exportWith.hevc) ? { hevc: picked(s.exportWith.hevc) } : {}) } } : {}) }
   } catch {
     return { aiHelper: 'off' }
   }
@@ -172,7 +176,22 @@ const gone = (file: string): Promise<boolean> =>
 async function startInfo(): Promise<StartInfo> {
   const list = readRecent()
   const missing = await Promise.all(list.map((r) => gone(r.file)))
-  return { atStart: !settings.noStart, version: app.getVersion(), recent: list.map((r, i) => (missing[i] ? { ...r, missing: true } : r)) }
+  return { atStart: !settings.noStart, version: app.getVersion(), recent: list.map((r, i) => (missing[i] ? { ...r, missing: true } : r)), link: await fileLink() }
+}
+// Project files and Windows (filetype.ts). The start screen asks ONCE, and only while nothing is
+// set; a test copy never asks unless a suite says so (its entry is one of its own, see there).
+let testLink = false
+async function fileLink(): Promise<FileLink> {
+  const can = process.platform === 'win32'
+  const now = can ? await linkState() : { state: 'none' as const }
+  const answer = settings.fileLink ?? null
+  return { can, ...now, answer, ask: can && !answer && now.state === 'none' && !now.elsewhere && (!process.env.VEDIT_TEST || testLink) }
+}
+async function answerFileLink(on: boolean): Promise<FileLink & { done: boolean }> {
+  const done = await setLink(on)
+  settings = { ...settings, fileLink: on ? 'yes' : 'no' }
+  writeSettings()
+  return { ...(await fileLink()), done }
 }
 let pageLoads = 0 // how often the window's page has started (the first time may come with a project to open)
 let testStart = false // a test copy shows the start screen like any other copy (it does not by itself: suites click on the editor)
@@ -638,6 +657,18 @@ function registerIpc(): void {
     writeSettings()
     return !settings.noStart
   })
+  ipcMain.handle('fileLink:get', () => fileLink())
+  ipcMain.handle('fileLink:set', (_e, on: boolean) => answerFileLink(!!on))
+  if (process.env.VEDIT_TEST)
+    ipcMain.handle('fileLink:test', (_e, o: { ask?: boolean; forget?: boolean }) => {
+      if (o?.ask !== undefined) testLink = !!o.ask
+      if (o?.forget) {
+        const { fileLink: _was, ...rest } = settings
+        settings = rest
+        writeSettings()
+      }
+      return fileLink()
+    })
   ipcMain.handle('start:forget', (_e, file: string) => {
     writeRecent(withoutRecent(readRecent(), String(file)))
     return startInfo()
@@ -718,6 +749,10 @@ app.whenReady().then(() => {
   bridge = startBridge(() => win, handleNotes)
   startHistory(() => ({ file: watcher.current, text: watcher.lastWritten }))
   setLutProject(() => watcher.current)
+  // The owner said yes to "a double-click on a project starts the editor": when this copy's
+  // folder was moved, or another copy took the entry, put it right. (Never a test copy.)
+  if (settings.fileLink === 'yes' && !process.env.VEDIT_TEST && !process.env.VEDIT_PORT)
+    void linkState().then((l) => (l.state !== 'ours' ? setLink(true) : false))
 })
 
 app.on('window-all-closed', () => app.quit())

@@ -1,7 +1,7 @@
 {
   "name": "video-editor",
   "productName": "Kumi Studio",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "license": "GPL-3.0-or-later",
   "private": true,
   "description": "A free desktop video editor. Edit alone, or side by side with an AI.",

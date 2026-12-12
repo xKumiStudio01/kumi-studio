@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { CaptionLayer, ExportRange, MediaItem, Project, RelinkCandidate, Transcript, StyleLibrary, TextPicture } from '../shared/project'
 import type { VersionInfo } from '../main/history'
-import type { StartInfo } from '../shared/start'
+import type { FileLink, StartInfo } from '../shared/start'
 
 export interface AgentState {
   helper: 'off' | 'claude' | 'codex' // who gets new notes
@@ -162,6 +162,10 @@ const api = {
   getStart: (): Promise<StartInfo> => ipcRenderer.invoke('start:get'), // the projects opened lately, the version, the owner's choice
   setStartShown: (on: boolean): Promise<boolean> => ipcRenderer.invoke('start:setShown', on),
   forgetRecent: (file: string): Promise<StartInfo> => ipcRenderer.invoke('start:forget', file), // (off the list; the file stays)
+  // project files and Windows: does a double-click on a project start the editor (main/filetype.ts)
+  getFileLink: (): Promise<FileLink> => ipcRenderer.invoke('fileLink:get'),
+  setFileLink: (on: boolean): Promise<FileLink & { done: boolean }> => ipcRenderer.invoke('fileLink:set', on),
+  testFileLink: (o: { ask?: boolean; forget?: boolean }): Promise<FileLink> => ipcRenderer.invoke('fileLink:test', o), // (test copies only)
   testStart: (on: boolean): Promise<boolean> => ipcRenderer.invoke('start:test', on), // (test copies only: come up like any other copy)
   testAdopt: (now: string, earlier: string[]): Promise<string | null> => ipcRenderer.invoke('start:testAdopt', now, earlier), // (test copies only)
   // (test copies only: place.ts on folders a suite made)

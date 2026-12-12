@@ -13,7 +13,10 @@
 Cut, title, color and mix a video by hand. If you use Claude Code or Codex, it can work in the<br>
 same project with you: circle what you want changed, and every change it makes is one Undo away.
 
-<a href="../../releases/latest/download/Kumi.Studio.0.1.8.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.8, 642 MB, for Windows 10 and 11" width="360"></a>
+<a href="../../releases/latest/download/Kumi.Studio.0.1.9.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.9, 642 MB, for Windows 10 and 11" width="360"></a>
+
+The button is a zip: unzip it and start. Would you rather have it installed, with the Start menu?<br>
+[The setup program](../../releases/latest/download/Kumi.Studio.0.1.9.Setup.exe) (641 MB) is the same editor.
 
 [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
 
@@ -40,12 +43,20 @@ same project with you: circle what you want changed, and every change it makes i
 <tr><td><b>With an AI, if you want one</b></td><td>Claude Code or Codex works in the open project through the editor's own tools. It sees the frames you see and reads the notes you circle on the picture, and what it changes shows up in your timeline as steps you can undo. Without one, nothing is missing: every button works by hand.</td></tr>
 </table>
 
-**No account, no sign-in, no setup program.** It runs on Windows 10 and 11 (64-bit): unzip the
-download and double-click `Kumi Studio.exe`. The program is not signed, so the first time Windows
-shows a blue "Windows protected your PC" box: click **More info**, then **Run anyway**. If a
-smaller window then asks on every start whether you want to run the file, untick **Always ask
-before opening this file** once and click **Run**. The editor itself sends nothing anywhere; an
-AI is only ever one you started yourself.
+**No account and no sign-in.** It runs on Windows 10 and 11 (64-bit), and comes two ways:
+
+- **The zip** (the button above): unzip it anywhere and double-click `Kumi Studio.exe`. Nothing
+  gets installed, and the folder can live on a USB drive.
+- **The setup program**: installs the editor for your Windows user (no administrator needed),
+  puts it in the Start menu, and makes a double-click on a project file open it. Windows'
+  own "Installed apps" takes it off again.
+
+Neither is signed, so the first time Windows shows a blue "Windows protected your PC" box: click
+**More info**, then **Run anyway**. For the setup program your browser may also hold the
+download back as "not commonly downloaded" and ask whether to keep it; it does not do that for
+the zip. If, with the zip, a smaller window asks on every start whether you want to run the
+file, untick **Always ask before opening this file** once and click **Run**. The editor itself
+sends nothing anywhere; an AI is only ever one you started yourself.
 
 The rest of this page is the guide. A copy of it comes with the download and is written for the
 download: where the two differ (how to start the editor, how to connect a chat), go by that copy.
@@ -61,7 +72,7 @@ if you use one. Runs fully offline: no account, no sign-in.
 
 <!-- workshop -->
 From the download: double-click **Kumi Studio.exe** in the folder you unzipped. Nothing gets
-installed.
+installed. (If you used the setup program instead: the Start menu, **Kumi Studio**.)
 
 From the source (see [Building it from the source](#building-it-from-the-source)): double-click
 **Start Kumi Studio.cmd**.
@@ -69,6 +80,9 @@ From the source (see [Building it from the source](#building-it-from-the-source)
 <!-- packaged
 Double-click **Kumi Studio.exe**, in the folder this guide came in. Nothing gets installed.
 `READ ME FIRST.txt` next to it says what is in the folder and where the editor keeps things.
+
+If the setup program put the editor on this PC: the Start menu, **Kumi Studio**. `READ ME.txt`
+next to this guide's folder says where an installed copy keeps things.
 -->
 
 ### The start screen
@@ -85,6 +99,17 @@ each with the name of its folder (hold the mouse over one for the whole path). C
 it. A project whose file was moved, renamed or sits on a drive that is not connected says **not
 found**; **×** takes a project off the list (the file itself is never touched). The list is kept
 on this computer only: it does not travel with the editor's folder.
+
+**Opening a project with a double-click.** Windows does not know by itself that a `.vedit` file
+belongs to the editor. The first time, the start screen asks **Open projects with a
+double-click?** Say yes and a double-click on a project file starts the editor with that
+project (or hands it to the editor that is already open), and project files wear the editor's
+star. It is set for your Windows user only and needs no administrator. **Help** (F1) has the
+same under **Project files in Windows**, with a button to take it away again. The editor's
+folder can sit anywhere: after you move it, the next start puts the entry right. (The setup
+program does the same while it installs. If you once chose another program for these files by
+hand in Windows, Windows keeps to that: right-click a project, **Open with**, **Choose another
+app**, pick Kumi Studio and tick **Always**.)
 
 **Esc** or **Close** goes straight to the editor. Untick **Show this when the editor starts** if
 you would rather begin on an empty project every time. To see the start screen or the recent

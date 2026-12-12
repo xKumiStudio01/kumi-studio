@@ -6,6 +6,11 @@ TO START
   desktop, Documents, a USB drive. Keep the whole folder together; the program needs the other
   files in it. To have it in easy reach, right-click "{NAME}.exe" and choose
   "Pin to taskbar" or "Send to > Desktop (create shortcut)".
+  To open a project (a file ending in .vedit) with a double-click: the start screen asks once
+  whether Windows should start {NAME} for such files. Help in the editor (F1), "Project files
+  in Windows", has the same as a button, and takes it away again.
+  (There is also a setup program on the download page, which puts the editor into the Start
+  menu instead. This folder needs none.)
 
 IF WINDOWS SHOWS A BLUE BOX: "Windows protected your PC"
   Windows shows that for programs it has not seen before when they came over the internet.
@@ -66,6 +71,8 @@ IF YOUR OLD COPY WAS CALLED "VIDEO EDITOR"
     (the guide says how: "Connecting Claude Code or Codex").
 
 TO REMOVE IT
+  If project files open with a double-click: first Help (F1), "Project files in Windows",
+  "Take it away again", so Windows does not go on pointing at a folder that is gone.
   Close the editor and delete this folder. To also remove its previews and history, delete the
   folder %APPDATA%\{NAME} (paste that into the address bar of a File Explorer window).
 

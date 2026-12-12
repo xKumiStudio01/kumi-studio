@@ -13,6 +13,26 @@ export interface StartInfo {
   atStart: boolean // the start screen comes up when the editor starts (the owner's choice)
   version: string
   recent: RecentProject[]
+  link: FileLink
+}
+// Project files and Windows (main/filetype.ts): does a double-click on a project start the editor?
+// 'ours' = it starts this copy, 'other' = another copy of the editor, 'none' = nothing is set.
+export type FileLinkState = 'ours' | 'other' | 'none'
+export interface FileLink {
+  can: boolean // this copy can set it (Windows only)
+  state: FileLinkState
+  answer: 'yes' | 'no' | null // what the owner said when asked (null = not asked yet)
+  ask: boolean // the start screen asks: nothing is set and nobody was asked
+  other?: string // state 'other': the NAME of the folder that copy is in
+  elsewhere?: boolean // the person told Windows by hand to open projects with another program
+}
+// The state in a sentence (Help shows it, and a command hands it to an AI).
+export function fileLinkWords(l: FileLink, product: string): string {
+  if (!l.can) return 'Opening a project with a double-click is set up in Windows only.'
+  if (l.elsewhere) return `Windows was told by hand to open project files with another program. To change it: right-click a project file, Open with, Choose another app, pick ${product} and tick Always.`
+  if (l.state === 'ours') return `A double-click on a project file opens it in ${product}.`
+  if (l.state === 'other') return `A double-click on a project file opens it in another copy of ${product}${l.other ? ` (in the folder “${l.other}”)` : ''}.`
+  return `Windows does not know yet that project files belong to ${product}: a double-click on one only asks which program to use.`
 }
 export const MAX_RECENT = 10
 

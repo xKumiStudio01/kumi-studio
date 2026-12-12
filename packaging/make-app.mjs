@@ -161,6 +161,13 @@ for (const f of ['index.js', 'package.json', 'LICENSE', 'ffmpeg.exe', 'ffmpeg.ex
 // ---- 5. the tools other programs start: real files next to the app, in resources/tools
 const tools = path.join(APP, 'resources', 'tools')
 for (const f of ['vedit-mcp.mjs', 'vedit.mjs']) copy(path.join(ROOT, 'tools', f), path.join(tools, f))
+// the icon project files wear in Windows: a real file beside the tools, because the registry
+// names it (main/filetype.ts, fileIcon in main/paths.ts)
+{
+  const fileIco = path.join(ROOT, 'src', 'renderer', 'public', 'project.ico')
+  if (!fs.existsSync(fileIco)) fail('the project files\' icon is missing (src/renderer/public/project.ico). Make it with: node_modules\\electron\\dist\\electron.exe packaging\\icon\\make-icon.cjs')
+  copy(fileIco, path.join(APP, 'resources', 'project.ico'))
+}
 // ffprobe: from the SAME build as ffmpeg (tools/ffprobe, fetched once by packaging/get-ffprobe.mjs).
 // Both are GPL programs: a copy only goes out when one named source covers the two of them.
 const probeDir = path.join(ROOT, 'tools', 'ffprobe')
@@ -201,6 +208,11 @@ const SPEECH_IN =
 const SPEECH_OUT =
   'It is NOT in this copy. The Captions and Transcript tabs say where its folder belongs if\n  you want to add it later; everything else works without it.'
 fs.writeFileSync(path.join(APP, 'READ ME FIRST.txt'), fill(fs.readFileSync(path.join(HERE, 'READ ME FIRST.txt'), 'utf8')))
+// The same for a copy the SETUP PROGRAM installs (packaging/make-setup.mjs takes it from here and
+// installs it as "READ ME.txt" in place of the one above: an installed copy has no "user"
+// folder and is not started, renewed or removed the way a folder is).
+fs.mkdirSync(path.join(APP, 'resources', 'setup'), { recursive: true })
+fs.writeFileSync(path.join(APP, 'resources', 'setup', 'READ ME.txt'), fill(fs.readFileSync(path.join(HERE, 'READ ME (installed).txt'), 'utf8')))
 const lic = path.join(APP, 'licenses')
 fs.mkdirSync(lic, { recursive: true })
 fs.writeFileSync(path.join(lic, 'THIRD-PARTY.txt'), fill(fs.readFileSync(path.join(HERE, 'THIRD-PARTY.txt'), 'utf8')))

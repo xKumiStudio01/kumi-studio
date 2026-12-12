@@ -1,0 +1,64 @@
+{NAME}   version {VERSION}, built {BUILT}   (Windows 10 or 11, 64-bit)
+
+This copy was put on the PC by the setup program, for one Windows user.
+
+TO START
+  The Start menu: type "{NAME}". Or double-click a project file (it ends in .vedit), if you
+  left that ticked in the setup program. No internet is needed.
+
+WHAT IT KEEPS, AND WHERE
+  - Your projects are files ending in .vedit, wherever you save them. Your footage is never
+    moved, changed or deleted; a project only remembers where the files are.
+  - Your own styles, keyboard shortcuts, export presets, LUTs and rules for the AI, and things
+    it can make again (previews, lighter copies of heavy files, version history, the safety
+    copy of unsaved work): %APPDATA%\{NAME} on this PC, for this Windows user.
+  - The list of projects you opened lately (the start screen shows it): also there.
+  - This folder holds the program only. Do not keep anything of your own in it.
+
+PROJECT FILES AND A DOUBLE-CLICK
+  The setup program told Windows that project files belong to {NAME} (unless you unticked
+  it). Help in the editor (F1), "Project files in Windows", shows how that stands and has the
+  button to set it up or to take it away again.
+
+AN AI HELPER IS OPTIONAL
+  The editor is complete without one. If you have Claude Code or Codex on this PC, the
+  "Working with AI" panel on the right can hand your notes to it: set "New notes go to",
+  leave your notes while you watch the edit, then press "Send notes".
+  The editor finds the AI program by itself; it must be signed in once. Using an AI costs
+  whatever that AI's own plan costs. The editor itself is free.
+
+SPEECH TO TEXT (captions from speech, the transcript)
+  {SPEECH}
+
+THE GUIDE
+  "Guide\Guide.md" in this folder is the full guide, with pictures in "Guide\docs". It opens in
+  Notepad or any text editor. Inside the editor, F1 lists every keyboard shortcut.
+  The guide was written for the copy that comes as a zip. Where it says "the folder the editor
+  is in" (to connect a chat of your own, for one), that is this folder.
+
+WHERE IT LIVES
+  {HOME}
+  Newer versions are there under "Releases", and so is the program's source code. "Issues" on
+  that page is the place to say that something does not work.
+
+WHEN YOU GET A NEWER VERSION
+  Close the editor and run the newer setup program. It takes the place of this version;
+  your projects, your settings and the version history stay as they are.
+
+IF YOU USED THE ZIP COPY BEFORE
+  Both can be on one PC. They share the previews, the version history and the list of recent
+  projects. Your own styles, shortcuts, presets, LUTs and rules are in the zip copy's "user"
+  folder: to have them here, copy what is in that folder into %APPDATA%\{NAME} (paste that
+  into the address bar of a File Explorer window) while the editor is closed.
+
+TO REMOVE IT
+  Windows Settings, Apps, Installed apps, {NAME}, Uninstall. Your projects are not touched.
+  Your settings and the version history stay too: to remove them as well, delete the folder
+  %APPDATA%\{NAME} afterwards.
+
+FREE SOFTWARE, AND WHOSE WORK IS IN IT
+  {NAME} is free software under the GNU General Public License, version 3 or later: you may use
+  it, copy it, change it and pass it on, and it comes with no warranty. What you make with it is
+  yours. It reads and exports video with FFmpeg (ffmpeg.org), which has the same licence;
+  FFmpeg's source code is offered next to every download of {NAME} ({HOME}/releases).
+  The details and every licence text are in the "licenses" folder: start with THIRD-PARTY.txt.

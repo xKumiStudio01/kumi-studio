@@ -77,3 +77,12 @@ Speech to text also uses the Microsoft Visual C++ runtime that is already part o
 PCs; it is not included here.
 
 FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
+
+THE SETUP PROGRAM  (only if you got {NAME} as "... Setup.exe"; the zip has none of this)
+  The setup program and the "Uninstall {NAME}.exe" it leaves in the editor's folder are made
+  with NSIS 3.10 (Nullsoft Scriptable Install System), Copyright (C) 1999-2023 Contributors,
+  zlib/libpng licence. They hold NSIS's own program code, its "Modern UI" pages and its
+  System plug-in, and unpack with its zlib part (zlib/libpng licence as well); no other
+  compression part of NSIS is in them. What they do is written in this editor's source
+  (packaging/make-setup.mjs), under the editor's licence.
+  https://nsis.sourceforge.io

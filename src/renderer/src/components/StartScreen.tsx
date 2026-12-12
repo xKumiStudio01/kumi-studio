@@ -2,7 +2,7 @@ import markUrl from '../assets/mark.svg?url'
 import { useEffect, useRef, useState } from 'react'
 import { PRODUCT, TAGLINE } from '../../../shared/product'
 import { folderName, whenWords } from '../../../shared/start'
-import { discardRecovery, loadStart, newProject, open, restoreRecovery } from '../actions'
+import { discardRecovery, loadStart, newProject, open, restoreRecovery, setFileLink } from '../actions'
 import { getState, setState, useStore } from '../store'
 
 // The first thing a person sees: start a project, open one, pick up one from lately, or find
@@ -94,6 +94,20 @@ export function StartScreen() {
               Restore it
             </button>
             <button onClick={discardRecovery}>No, thanks</button>
+          </div>
+        )}
+
+        {info?.link.ask && (
+          <div className="start-recovery start-link">
+            <span>
+              <b>Open projects with a double-click?</b> Windows can start {PRODUCT} when you double-click a project file (it ends in .vedit), and show the star on those files. You can change it later in Help.
+            </span>
+            <button className="primary" data-start="link-yes" onClick={() => void setFileLink({ on: true })}>
+              Yes, set it up
+            </button>
+            <button data-start="link-no" onClick={() => void setFileLink({ on: false })}>
+              No, thanks
+            </button>
           </div>
         )}
 

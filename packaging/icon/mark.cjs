@@ -46,4 +46,34 @@ ${tile}
 `
 }
 
-module.exports = { markSvg }
+// The icon a PROJECT FILE wears in Windows: a sheet with a folded corner in the tile's colours,
+// wearing the same star cut in two. The sheet's outline is what tells a project from the
+// program at a glance. Small sizes are plainer, as above.
+function fileSvg(size = 256) {
+  const small = size <= 32
+  const L = small ? 40 : 46
+  const Rt = 256 - L
+  const T = small ? 6 : 10
+  const B = 256 - T
+  const fold = small ? 62 : 58
+  const rad = small ? 10 : 14
+  const R = small ? 70 : 62
+  const gap = small ? 8 : size <= 64 ? 6 : 4
+  const s = star(R, R * 0.43)
+  const cx = 128
+  const cy = 150 + R * 0.095
+  const left = [s[0], s[9], s[8], s[7], s[6], s[5]]
+  const right = [s[0], s[1], s[2], s[3], s[4], s[5]]
+  const sheet = `M${L + rad},${T} H${Rt - fold} L${Rt},${T + fold} V${B - rad} Q${Rt},${B} ${Rt - rad},${B} H${L + rad} Q${L},${B} ${L},${B - rad} V${T + rad} Q${L},${T} ${L + rad},${T} Z`
+  const corner = `M${Rt - fold},${T} L${Rt},${T + fold} H${Rt - fold + 8} Q${Rt - fold},${T + fold} ${Rt - fold},${T + fold - 8} Z`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256">
+<defs><linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${TILE_TOP}"/><stop offset="1" stop-color="${TILE_BOTTOM}"/></linearGradient></defs>
+<path d="${sheet}" fill="url(#sheet)"${small ? '' : ` stroke="${TILE_EDGE}" stroke-width="3"`}/>
+<path d="${corner}" fill="${small ? BLUE : TILE_EDGE}"/>
+<polygon points="${pts(left, cx - gap, cy)}" fill="${LIGHT}"/>
+<polygon points="${pts(right, cx + gap, cy)}" fill="${BLUE}"/>
+</svg>
+`
+}
+
+module.exports = { markSvg, fileSvg }

@@ -398,6 +398,8 @@ input.mix-db.typing { border-color: var(--accent); background: var(--well); colo
 .help-about { padding: 0 4px 12px; color: var(--muted); font-size: 12px; line-height: 1.5; user-select: text; }
 .help-about p { margin: 0 0 8px; }
 .help-about b { color: var(--text); font-weight: 600; }
+.help-link button { margin-right: 8px; }
+.start-link b { color: var(--text); font-weight: 600; }
 .looks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .looks button.on { border-color: var(--accent); color: var(--accent); }
 .slider { display: grid; grid-template-columns: 78px 1fr 44px; align-items: center; gap: 8px; margin: 8px 0; }

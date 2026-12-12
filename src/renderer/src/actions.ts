@@ -62,7 +62,8 @@ import { compPresetOf, eqFromPreset, eqPresetOf } from '../../shared/mixer'
 import { audibleTracks, COMP_DEFAULT, COMP_PRESETS, EQ_PRESETS, findPreset as findMixPreset, masterGain, soloTracks, TrackComp, TrackEq, trackGain, TrackMixPatch, trackPan, withMaster, withTrackMix } from '../../shared/mixer'
 import { TrackChain, loadCompressor } from './mixer-audio'
 import type { Track } from '../../shared/project'
-import type { StartInfo } from '../../shared/start'
+import { fileLinkWords, type FileLink, type StartInfo } from '../../shared/start'
+import { PRODUCT } from '../../shared/product'
 import { allSequences, findSequence, MAX_NEST, nestProblem, nestTrouble, openInfo, sequenceDuration, sequencesUsing, withNewSequence, withOpenSequence, withoutSequence, withSequenceMedia, withSequenceName } from '../../shared/sequences'
 import { BLEND_MODES, BlendMode, findBlend } from '../../shared/blend'
 import { cleanPoints, ClipMask, limitsEffects, MASK_LIMITS } from '../../shared/mask'
@@ -750,6 +751,32 @@ export async function showStart(a: { on?: boolean } = {}): Promise<{ shown: bool
   const info = await loadStart()
   setState({ startScreen: a.on !== false })
   return { shown: a.on !== false, showsAtStart: info.atStart, recent: info.recent.map((r) => ({ name: r.name, file: r.file, missing: !!r.missing })) }
+}
+
+// ---- Project files and Windows (main/filetype.ts): a double-click on a project starts the editor.
+// It is a setting of this Windows user, not of a project, and no undo step. `text` says how
+// things are in a sentence.
+export async function getFileLink(): Promise<FileLink & { text: string }> {
+  const link = await window.api.getFileLink()
+  const s = getState().start
+  if (s) setState({ start: { ...s, link } })
+  return { ...link, text: fileLinkWords(link, PRODUCT) }
+}
+// on: true sets it up for this copy; false takes the editor's entry out of Windows again (and
+// the start screen does not ask any more). Project files are never touched.
+export async function setFileLink(a: { on?: boolean } = {}): Promise<FileLink & { text: string; done: boolean }> {
+  const link = await window.api.setFileLink(a.on !== false)
+  const s = getState().start
+  if (s) setState({ start: { ...s, link } })
+  const text = !link.done
+    ? 'Windows did not take the change. Nothing else was changed.'
+    : a.on !== false
+      ? link.elsewhere
+        ? fileLinkWords(link, PRODUCT)
+        : `Done: a double-click on a project file now opens it in ${PRODUCT}.`
+      : `Done: ${PRODUCT} is no longer what a double-click on a project file starts.`
+  setState({ status: text })
+  return { ...link, text }
 }
 
 export function newProject(): void {
@@ -4278,6 +4305,8 @@ export const commands: Record<string, (args?: any) => unknown> = {
   getLuts: (a?: Parameters<typeof getLuts>[0]) => getLuts(a),
   foldSections,
   showStart: (a?: { on?: boolean }) => showStart(a || {}),
+  getFileLink: () => getFileLink(),
+  setFileLink: (a?: { on?: boolean }) => setFileLink(a || {}),
   listGuides,
   setGuides: (a?: Parameters<typeof setGuides>[0]) => setGuides(a || {}),
   saveGuide: (a: Parameters<typeof saveGuide>[0]) => saveGuide(a),

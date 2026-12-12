@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { resetShortcuts, setShortcut } from '../actions'
+import { getFileLink, resetShortcuts, setFileLink, setShortcut } from '../actions'
+import { PRODUCT } from '../../../shared/product'
+import { fileLinkWords, type FileLink } from '../../../shared/start'
 import { capture, comboOf, commandFor, COMMANDS, GROUP_ORDER, KEY_PRESETS, keysFor, MAX_KEYS, pretty, RESERVED } from '../keymap'
 import { setState, useStore } from '../store'
 import { SectionHead } from './Section'
@@ -266,6 +268,7 @@ export function HelpPanel() {
           ))}
         </div>
       ))}
+      {!find.trim() && <ProjectFiles />}
       {!find.trim() && (
         <div>
           <SectionHead id="help: about">About this editor</SectionHead>
@@ -282,6 +285,46 @@ export function HelpPanel() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// Project files and Windows: whether a double-click on a project starts the editor, and the
+// button that sets it up or takes it away again (main/filetype.ts). Not shown where it cannot
+// be set (another system than Windows).
+function ProjectFiles() {
+  const [link, setLink] = useState<FileLink | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    void getFileLink().then(setLink)
+  }, [])
+  if (!link || !link.can) return null
+  const set = async (on: boolean) => {
+    setBusy(true)
+    try {
+      setLink(await setFileLink({ on }))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div>
+      <SectionHead id="help: project files">Project files in Windows</SectionHead>
+      <div className="help-about help-link" data-link={link.state}>
+        <p>{fileLinkWords(link, PRODUCT)}</p>
+        <p>
+          {link.state !== 'ours' && (
+            <button disabled={busy} data-link-set="on" onClick={() => void set(true)}>
+              {link.state === 'other' ? 'Use this copy instead' : 'Open projects with a double-click'}
+            </button>
+          )}
+          {link.state !== 'none' && (
+            <button disabled={busy} data-link-set="off" onClick={() => void set(false)} title="Windows forgets that project files belong to the editor. Your project files stay exactly as they are.">
+              Take it away again
+            </button>
+          )}
+        </p>
+      </div>
     </div>
   )
 }

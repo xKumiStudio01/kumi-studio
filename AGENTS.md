@@ -117,9 +117,8 @@ script puts "user" back itself. Before any make-app run, look at which folder ev
   GitHub as the zip (2026-12-11), so a copy no longer holds a text for testers (the old one is
   in `private/earlier`). NO PAID SIGNING (2026-12-10): the copy goes out unsigned. READ ME
   FIRST.txt and the guide say how to get past the blue "Windows protected your PC" box, and
-  the download page must say it too: keep them true. Not built yet: a setup program
-  (electron-builder: ask before the download; the icon is there already and needed no
-  download).
+  the download page must say it too: keep them true. A setup program exists since 0.1.9
+  (see "Project files, and the setup program"); it is unsigned as well.
 - THE REPOSITORY (2026-12-11): the editor's folder is a git repository, branch `main`, and
   `origin` is a repository on the owner's own GitHub account. IT IS PUBLIC since 2026-12-11
   (release v0.1.8), so A PUSH IS A PUBLICATION: push only what the owner asked to have
@@ -1425,8 +1424,10 @@ has it once more as `NAME`, because that file runs without the rest.
   works on GitHub without the account's name in it. It is a BUTTON: the picture
   `docs/download-button.svg` (the editor's accent colour, written by hand; the owner could
   not find the plain link in a row of five). THE LINK AND THE BUTTON'S SECOND LINE NAME THE
-  VERSION AND THE SIZE: with every release, change both in the same push, and try the button
-  once the release is published.
+  VERSION AND THE SIZE, and since 0.1.9 the line under the button links the setup program by
+  its name and size too: with every release, change all of them in the same push, PUSH ONLY
+  WHEN THE RELEASE IS PUBLISHED (until then the new names answer "not found"), and try the
+  button and the link once it is.
   THE TABLE "What is in it" IS A PROMISE: when a feature goes or changes, change its row.
   It is written as plain `<table>` rows: GitHub draws an empty strip above a table whose
   heading row is empty. THE PAGE ON GITHUB IS READ BY PEOPLE WHO DOWNLOADED THE ZIP, not only
@@ -1461,8 +1462,75 @@ has it once more as `NAME`, because that file runs without the rest.
   "did not close normally" bar afterwards: left there, the bar is in every later suite's
   pictures (two of the old guide pictures had it). A picture script that scrolls a group of
   settings into place lets go of the heading's "sticky" for the scroll (see effects-shot).
-- NOT DONE: an icon for `.vedit` files (that comes with a setup program), a search of the
-  trade mark registers.
+- PROJECT FILES have an icon of their own since 0.1.9: `fileSvg` in the same mark.cjs (a
+  sheet with a folded corner wearing the star), written by make-icon to
+  `src/renderer/public/project.ico`. See "Project files, and the setup program".
+- NOT DONE: a search of the trade mark registers.
+
+## Project files, and the setup program (2026-12-12)
+
+The owner asked for both: a double-click on a project opens it in the editor, and a setup
+program beside the zip.
+
+- THE ENTRY IN WINDOWS (`src/main/filetype.ts`, `tests/filelink-test.mjs`). Windows keeps,
+  per Windows user, which program opens which kind of file. The editor writes its own entry
+  with `reg.exe` (no library, no administrator), all under HKCU\Software\Classes: `.vedit`
+  -> the kind's id (`LINK_KIND`: the name without blanks + ".Project"), and under that id the
+  words Explorer shows, `DefaultIcon` (`fileIcon()` in paths.ts: `resources/project.ico` in a
+  packaged copy, a REAL file because the registry names it) and `shell\open\command` =
+  `"<the program>" "%1"`. Opening itself was there already (`projectArg`, the second-instance
+  hand-over). ONLY ON THE OWNER'S YES: `settings.fileLink` ('yes' | 'no', missing = not asked)
+  in userData's settings.json. The start screen asks once (`.start-link`), only while nothing
+  is set; Help has "Project files in Windows" (`.help-link`) with the state in a sentence
+  (`fileLinkWords` in shared/start.ts) and a button each way. A copy with 'yes' puts the
+  entry right at each start when its folder was moved (the folder can sit anywhere), which
+  also means: of two copies that both said yes, the one started last has the double-click.
+  `linkState()` = 'ours' | 'other' (another copy; its folder's NAME) | 'none', and
+  `elsewhere` when the person chose another program by hand in Windows ("Open with",
+  "Always"): Windows guards that choice, the editor cannot change it and says so in words.
+  Explorer is told through one PowerShell line (SHChangeNotify) so icons follow at once; when
+  that may not run, only the hurry is lost. Commands: `getFileLink`, `setFileLink {on}` (a
+  setting of the person: only when asked).
+  A TEST COPY writes an entry of its OWN (`.vedit-test<port>`, id "...Test<port>"), never
+  the real one, and does not ask on the start screen unless a suite says so
+  (`window.api.testFileLink({ask, forget})`). The suite holds the real entry against a
+  snapshot from before. A NEW value in the entry is written in filetype.ts AND in
+  `setupScript` (below): the two must stay the same entry.
+- THE SETUP PROGRAM (`packaging/make-setup.mjs`, `packaging/get-nsis.mjs`,
+  `tests/setup-test.mjs`). Made with NSIS 3.10, used directly (the owner chose it over
+  electron-builder: one download of 2.4 MB, and the folder make-app makes stays the one thing
+  that is checked). `node packaging/get-nsis.mjs` fetches it once into `dist/nsis` (it keeps
+  the file only when its checksum is the expected one; ask before the download on another
+  PC). `node packaging/make-setup.mjs [--from <folder make-app made>] [--out <dir>]` writes
+  `<name> <version> Setup.exe`. What it does and never does is at the top of that file; in
+  short: for ONE Windows user (`$LOCALAPPDATA\Programs\<name>`, no administrator); exactly
+  the folder's files WITHOUT its `user` (an installed copy keeps a person's things in
+  %APPDATA%\<name>: `userDirs`) and with `READ ME.txt` in place of READ ME FIRST.txt
+  (`packaging/READ ME (installed).txt`; make-app fills it into `resources/setup/`, which is
+  why that small folder is in the zip too); Start menu, desktop shortcut and the entry for
+  project files as three ticks; an entry under Apps in Windows' settings. The uninstaller
+  deletes the files it installed ONE BY ONE and a folder only when empty: never `RMDir /r`.
+  A newer setup first runs the older install's own uninstaller with `/KEEP` (files only).
+  Both refuse while the editor is open (exit code 3 without questions). The uninstaller
+  takes the entry for project files out only when it names this install. Packed with ZLIB on
+  purpose: NSIS's LZMA part is under another licence (CPL) with duties of its own.
+  THIRD-PARTY.txt has a paragraph about it: keep it true when the NSIS version or what the
+  script uses of it (pages, plug-ins, compression) changes.
+  Switches for a setup without questions: `/S`, `/NOSHORTCUTS`, `/NOLINK`, and `/D=<folder>`
+  LAST and WITHOUT quotes (NSIS's rule, blanks or not; the suite's `runLine` shows how to
+  pass that from Node). setup-test builds small setup programs of made-up files under
+  ANOTHER name and id, installs into a temp folder without shortcuts, and checks at the end
+  that a real install and the real `.vedit` entry are as they were. Shortcuts are the one
+  thing no suite creates (they would land on the desktop of whoever runs the tests).
+  The same suites run against an installed copy: `VEDIT_TEST_APP=<...\Kumi Studio.exe>`.
+- IT IS NOT SIGNED, like the zip: Windows shows its blue box for the setup program, and a
+  browser may hold the download back as "not commonly downloaded", which it does not do for
+  a zip. The download page must say so. The zip stays the first download.
+- A RELEASE now has THREE files: the zip, the setup program, FFmpeg's source (make-setup
+  refuses while that archive is missing, as `--zip` does). GitHub will write the setup's
+  name with dots too.
+- NOT BUILT: a choice of language, a setup for all users of a PC, taking the settings along
+  when uninstalling, a check for a newer version.
 
 ## What is public, and what stays on this PC (2026-12-10)
 
@@ -1475,7 +1543,7 @@ check can look for them without the public source naming them), or when `docs/` 
 picture the guide does not show. Run it before anything is pushed, and after every session that
 added a test, a picture or a note.
 
-- Not public: `node_modules`, `out`, `dist` (made here); `tools/ffprobe` and `tools/whisper`
+- Not public: `node_modules`, `out`, `dist` (made here; NSIS is fetched into it); `tools/ffprobe` and `tools/whisper`
   (fetched per PC); `user/` (a person's own styles, shortcuts, rules ...); `PLAN.md` (working
   notes, with the words of the owner and of testers in them); `private/` (working pictures,
   the word list); `tests/real/` (suites that read real footage, and the name of the sample

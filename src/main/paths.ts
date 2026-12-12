@@ -14,6 +14,10 @@ export const toolsDir = (): string => path.join(app.isPackaged ? process.resourc
 // a folder that really exists on disk, to start helper programs in
 export const workDir = (): string => (app.isPackaged ? process.resourcesPath : app.getAppPath())
 
+// The icon project files wear in Windows (main/filetype.ts names this file in the registry, so
+// it must be a real file that stays where it is): beside "tools" in a packaged copy.
+export const fileIcon = (): string => (app.isPackaged ? path.join(process.resourcesPath, 'project.ico') : path.join(app.getAppPath(), 'out', 'renderer', 'project.ico'))
+
 // The folder a packaged copy looks in for "user" (see userDirs): next to the program.
 export const besideProgram = (): string => path.join(path.dirname(process.execPath), 'user')
 
