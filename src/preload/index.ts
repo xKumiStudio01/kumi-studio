@@ -162,6 +162,7 @@ const api = {
   getStart: (): Promise<StartInfo> => ipcRenderer.invoke('start:get'), // the projects opened lately, the version, the owner's choice
   setStartShown: (on: boolean): Promise<boolean> => ipcRenderer.invoke('start:setShown', on),
   forgetRecent: (file: string): Promise<StartInfo> => ipcRenderer.invoke('start:forget', file), // (off the list; the file stays)
+  openHome: (): Promise<string> => ipcRenderer.invoke('home:open'), // the editor's own page, in the browser (Help, "About this editor")
   // project files and Windows: does a double-click on a project start the editor (main/filetype.ts)
   getFileLink: (): Promise<FileLink> => ipcRenderer.invoke('fileLink:get'),
   setFileLink: (on: boolean): Promise<FileLink & { done: boolean }> => ipcRenderer.invoke('fileLink:set', on),

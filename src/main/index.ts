@@ -176,7 +176,18 @@ const gone = (file: string): Promise<boolean> =>
 async function startInfo(): Promise<StartInfo> {
   const list = readRecent()
   const missing = await Promise.all(list.map((r) => gone(r.file)))
-  return { atStart: !settings.noStart, version: app.getVersion(), recent: list.map((r, i) => (missing[i] ? { ...r, missing: true } : r)), link: await fileLink() }
+  return { atStart: !settings.noStart, version: app.getVersion(), home: homePage(), recent: list.map((r, i) => (missing[i] ? { ...r, missing: true } : r)), link: await fileLink() }
+}
+// Where the editor lives: "homepage" in the package.json the editor runs from (make-app writes
+// it into a packaged copy). Help's "About this editor" names it and can open it. The page never
+// hands an address over: main opens this one address or nothing.
+function homePage(): string {
+  try {
+    const home = String(JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8')).homepage || '').replace(/\/+$/, '')
+    return /^https:\/\/[^\s/]+\/\S+$/.test(home) ? home : ''
+  } catch {
+    return ''
+  }
 }
 // Project files and Windows (filetype.ts). The start screen asks ONCE, and only while nothing is
 // set; a test copy never asks unless a suite says so (its entry is one of its own, see there).
@@ -656,6 +667,12 @@ function registerIpc(): void {
     settings = on ? rest : { ...rest, noStart: true }
     writeSettings()
     return !settings.noStart
+  })
+  // (a test copy says which page it would open and opens none)
+  ipcMain.handle('home:open', () => {
+    const home = homePage()
+    if (home && !process.env.VEDIT_TEST) void shell.openExternal(home)
+    return home
   })
   ipcMain.handle('fileLink:get', () => fileLink())
   ipcMain.handle('fileLink:set', (_e, on: boolean) => answerFileLink(!!on))

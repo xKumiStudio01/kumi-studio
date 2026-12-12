@@ -135,6 +135,13 @@ try {
   await click('[data-link-set="on"]')
   h = await help()
   check('the button in Help sets it up again', h.state === 'ours' && valueOf(ENDING) === path.basename(KIND))
+  // ---- Help's "About this editor" says which version this is and where the editor lives
+  {
+    const pkg = JSON.parse(fs.readFileSync(`${ROOT}/package.json`, 'utf8'))
+    const lives = await evaluate(`(() => { const e = document.querySelector('.help-lives'); return e ? { version: e.dataset.version, home: e.dataset.home, text: e.textContent, button: !!e.querySelector('[data-home-open]') } : null })()`)
+    check('Help, "About this editor", names the version and the editor\'s own page', !!lives && /^\d+\.\d+\.\d+/.test(lives.version) && lives.text.includes(lives.version) && lives.home === String(pkg.homepage).replace(/\/+$/, '') && lives.text.includes(lives.home) && lives.button, lives ? `${lives.version} ${lives.home}` : 'not there')
+    check('the button asks for that one page (a test copy opens no browser)', (await evaluate(`window.api.openHome()`)) === lives.home)
+  }
   await shot('filelink-help')
   await act('setFileLink', { on: false })
 

@@ -54,7 +54,8 @@ The button is a zip: unzip it and start. Would you rather have it installed, wit
 Neither is signed, so the first time Windows shows a blue "Windows protected your PC" box: click
 **More info**, then **Run anyway**. For the setup program your browser may also hold the
 download back as "not commonly downloaded" and ask whether to keep it; it does not do that for
-the zip. If, with the zip, a smaller window asks on every start whether you want to run the
+the zip. After **Run anyway** it can take up to a minute before the setup window appears,
+while Windows checks the file: it has not stopped. If, with the zip, a smaller window asks on every start whether you want to run the
 file, untick **Always ask before opening this file** once and click **Run**. The editor itself
 sends nothing anywhere; an AI is only ever one you started yourself.
 
@@ -1930,6 +1931,9 @@ You only need this to change the editor. To use it, take the download.
    `ffprobe.exe`, from the same FFmpeg build).
 3. Double-click **Start Kumi Studio.cmd**: it builds the editor and starts it. By hand that is
    `npm run build`, then `node_modules\electron\dist\electron.exe .`
+   (On a first run the script does step 2's `npm install` itself. If the program the editor
+   runs in, Electron, did not arrive with it, the script fetches it once more, and says what
+   to do when that fails too.)
 4. **Speech to text** is the one part that is not in the source (the engine and its model are
    about 480 MB). Copy the folder `resources\tools\whisper` from a downloaded copy to
    `tools\whisper` here. Everything else works without it.

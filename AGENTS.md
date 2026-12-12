@@ -150,8 +150,10 @@ script puts "user" back itself. Before any make-app run, look at which folder ev
   FFmpeg's), and the packaged guide (a `<!-- packaged` part of "Free software"). It refuses
   to make a copy without a homepage, or with a packaged guide that no longer says it. If the
   repository ever moves: change package.json (and `git remote set-url`), nothing else.
-  NOT DONE: Help's "About this editor" does not name the page yet (that is the program, so it
-  waits for the next version and a full test run).
+  Help's "About this editor" names it too, with the version (`Lives` in HelpPanel.tsx: the
+  address is `homePage()` in main, read from the package.json the editor runs from, which is
+  why make-app writes "homepage" into a packaged copy; the button opens that one address
+  through main, and a test copy opens no browser).
 
 ## Working on a video with the user
 

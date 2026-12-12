@@ -282,6 +282,7 @@ export function HelpPanel() {
               built with Electron and React.
             </p>
             <p>The licence texts, and the list of everyone whose work is in it, are in the &quot;licenses&quot; folder next to the program (THIRD-PARTY.txt is the place to start).</p>
+            <Lives />
           </div>
         </div>
       )}
@@ -326,5 +327,30 @@ function ProjectFiles() {
         </p>
       </div>
     </div>
+  )
+}
+
+// Which version this is and where the editor lives (its page: newer versions, the source code,
+// and the place to say that something does not work). The address is main's; the button asks
+// main to open it and hands nothing over.
+function Lives() {
+  const [info, setInfo] = useState<{ version: string; home: string } | null>(null)
+  useEffect(() => {
+    void window.api.getStart().then((s) => setInfo({ version: s.version, home: s.home }))
+  }, [])
+  if (!info) return null
+  return (
+    <p className="help-lives" data-version={info.version} data-home={info.home}>
+      This is <b>version {info.version}</b>.
+      {info.home && (
+        <>
+          {' '}
+          The editor lives at <b>{info.home}</b>: newer versions are there under &quot;Releases&quot;, next to its source code, and &quot;Issues&quot; is the place to say that something does not work.{' '}
+          <button data-home-open onClick={() => void window.api.openHome()}>
+            Open that page
+          </button>
+        </>
+      )}
+    </p>
   )
 }

@@ -151,7 +151,7 @@ fs.writeFileSync(MARK, `Made by packaging/make-app.mjs on ${new Date().toISOStri
 // ---- 4. the editor: resources/app (plain files, so they can be read and checked)
 const app = path.join(APP, 'resources', 'app')
 fs.mkdirSync(app, { recursive: true })
-fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: pkg.name, productName: NAME, version: pkg.version, description: pkg.description, main: pkg.main, license: pkg.license }, null, 2))
+fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: pkg.name, productName: NAME, version: pkg.version, description: pkg.description, main: pkg.main, license: pkg.license, homepage: pkg.homepage }, null, 2))
 copy(path.join(ROOT, 'out'), path.join(app, 'out'))
 
 // ffmpeg: the Windows 64-bit program that the ffmpeg-static package carries

@@ -12,6 +12,7 @@ export interface RecentProject {
 export interface StartInfo {
   atStart: boolean // the start screen comes up when the editor starts (the owner's choice)
   version: string
+  home: string // the editor's own page ("homepage" in package.json; '' when it names none)
   recent: RecentProject[]
   link: FileLink
 }
