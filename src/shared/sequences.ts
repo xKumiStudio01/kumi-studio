@@ -21,6 +21,7 @@ export interface Sequence {
   notes?: Note[]
   markers?: Marker[]
   captions?: Captions
+  closed?: boolean // its tab is put away: the sequence is kept, and listed in the Media tab (never set on the open one)
 }
 export const SEQUENCE_PATH = 'sequence://' // what a stand-in has for a file path
 export const MAX_NEST = 4 // sequences inside sequences, this deep at most
@@ -46,7 +47,12 @@ export function allSequences(p: Project): Sequence[] {
   const at = Math.max(0, Math.min(others.length, openInfo(p).at))
   return [...others.slice(0, at), currentSequence(p), ...others.slice(at)]
 }
-export const sequenceDuration = (s: { clips: Clip[] }): number => s.clips.reduce((d, c) => Math.max(d, clipEnd(c)), 0)
+// The ones that have a tab: every sequence that was not put away (the open one always has one).
+export const shownSequences = (p: Project): Sequence[] => allSequences(p).filter((s) => !s.closed)
+// the tab to go to when the one at `at` goes away: the nearest one showing before it, else after it
+const nearestShown = (all: Sequence[], at: number): Sequence | undefined =>
+  all.slice(0, at).reverse().find((s) => !s.closed) || all.slice(at + 1).find((s) => !s.closed)
+export const sequenceDuration =(s: { clips: Clip[] }): number => s.clips.reduce((d, c) => Math.max(d, clipEnd(c)), 0)
 export function findSequence(p: Project, ref?: string | null): Sequence | undefined {
   if (!ref) return undefined
   const all = allSequences(p)
@@ -216,6 +222,22 @@ export function nestTrouble(p: Project): string | null {
   const levels = levelsAbove(p, open) + inside
   return levels > MAX_NEST ? tooDeep(levels) : null
 }
+// Put a sequence's tab away. NOTHING of it is removed: it stays in the project, in the Media tab
+// and inside every sequence that uses it, and opening it (withOpenSequence) brings the tab back.
+// The open one: the nearest sequence that still has a tab is opened first. Not the last tab.
+export function withSequenceClosed(p: Project, id: string): Project {
+  const all = allSequences(p)
+  const at = all.findIndex((s) => s.id === id)
+  if (at < 0) throw new Error('No such sequence.')
+  if (all[at].closed) return p
+  let next = p
+  if (id === openInfo(p).id) {
+    const to = nearestShown(all, at)
+    if (!to) throw new Error(all.length < 2 ? 'This is the only sequence, so its tab stays.' : 'This is the only tab left. Open another sequence first (double-click it in the Media tab), then close this one.')
+    next = withOpenSequence(p, to.id)
+  }
+  return withSequenceMedia({ ...next, sequences: (next.sequences || []).map((s) => (s.id === id ? { ...s, closed: true } : s)) })
+}
 // Remove a sequence. Not the last one, and not one that another sequence uses.
 export function withoutSequence(p: Project, id: string): Project {
   const all = allSequences(p)
@@ -225,9 +247,9 @@ export function withoutSequence(p: Project, id: string): Project {
   if (users.length) throw new Error(`"${all.find((s) => s.id === id)!.name}" is used inside ${users.map((s) => `"${s.name}"`).join(', ')}. Take it out of there first.`)
   let next = p
   if (id === openInfo(p).id) {
-    // the open one: open its neighbour first
+    // the open one: open its neighbour first (one that has a tab, when there is one)
     const at = all.findIndex((s) => s.id === id)
-    next = withOpenSequence(p, all[at > 0 ? at - 1 : 1].id)
+    next = withOpenSequence(p, (nearestShown(all, at) || all[at > 0 ? at - 1 : 1]).id)
   }
   const rest = (next.sequences || []).filter((s) => s.id !== id)
   const order = allSequences({ ...next, sequences: rest })

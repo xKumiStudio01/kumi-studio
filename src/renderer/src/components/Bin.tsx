@@ -13,7 +13,7 @@ import { TemplateList } from './Templates'
 import { canProxy } from '../../../shared/proxy'
 import { proxyJob } from '../proxy'
 import { setProxies } from '../actions'
-import { place as placeOnTimeline, nestSequence as putSequenceIn, deleteSequence as removeSequence } from '../actions'
+import { place as placeOnTimeline, nestSequence as putSequenceIn, deleteSequence as removeSequence, closeSequence as closeTab } from '../actions'
 import { getPlayhead as playheadNow } from '../store'
 import { setState } from '../store'
 import { mediaMatches, searchWords } from '../../../shared/media-search'
@@ -37,6 +37,16 @@ export function Bin() {
   const clips = useStore((s) => s.project.clips)
   const others = useStore((s) => s.project.sequences) // media used in another sequence is in use too
   const openSeq = useStore((s) => openInfo(s.project).id)
+  // sequences whose tab is closed: they are kept, and this list is where they are opened again
+  const away = useMemo(() => new Set((others || []).filter((x) => x.closed).map((x) => x.id)), [others])
+  const tabsShown = (others || []).length + 1 - away.size
+  const tell = (work: () => unknown) => {
+    try {
+      work()
+    } catch (err) {
+      setState({ status: String((err as Error).message || err) })
+    }
+  }
   const offline = useStore((s) => s.offline)
   const [over, setOver] = useState<string | null>(null) // '' = top level, else a folder id
   const [sel, setSel] = useState<string[]>([])
@@ -150,7 +160,7 @@ export function Bin() {
     <div
       key={m.id}
       data-media={m.id}
-      className={`bin-item ${flash === m.id ? 'reveal' : ''} ${m.sequenceId ? 'seq' : ''} ${m.sequenceId && m.sequenceId === openSeq ? 'current' : ''} ${off.has(m.id) ? 'offline' : ''} ${sel.includes(m.id) ? 'sel' : ''} ${inside ? 'inside' : ''}`}
+      className={`bin-item ${flash === m.id ? 'reveal' : ''} ${m.sequenceId ? 'seq' : ''} ${m.sequenceId && m.sequenceId === openSeq ? 'current' : ''} ${m.sequenceId && away.has(m.sequenceId) ? 'away' : ''} ${off.has(m.id) ? 'offline' : ''} ${sel.includes(m.id) ? 'sel' : ''} ${inside ? 'inside' : ''}`}
       draggable={!m.sequenceId || m.sequenceId !== openSeq}
       onClick={(e) => click(e, m.id)}
       onContextMenu={(e) => {
@@ -161,10 +171,19 @@ export function Bin() {
           m.sequenceId
             ? [
                 { title: `Sequence: ${m.name}` },
-                { label: 'Open it', disabled: mine, run: () => openSequence({ id: m.sequenceId! }) },
-                { label: 'Put it in the open sequence at the playhead', disabled: mine, why: mine ? 'This is the open sequence' : undefined, run: () => putSequenceIn({ sequence: m.sequenceId!, time: playheadNow().time }) },
+                { label: away.has(m.sequenceId) ? 'Open it (its tab comes back)' : 'Open it', disabled: mine, run: () => tell(() => openSequence({ id: m.sequenceId! })) },
+                { label: 'Put it in the open sequence at the playhead', disabled: mine, why: mine ? 'This is the open sequence' : undefined, run: () => tell(() => putSequenceIn({ sequence: m.sequenceId!, time: playheadNow().time })) },
+                away.has(m.sequenceId)
+                  ? null
+                  : { label: 'Close its tab (it stays here)', disabled: tabsShown < 2, why: tabsShown < 2 ? 'This is the only tab left' : 'The sequence is kept. Double-click it here to open it again.', run: () => tell(() => closeTab({ id: m.sequenceId! })) },
                 'sep',
-                { label: 'Delete this sequence', danger: true, run: () => removeSequence({ id: m.sequenceId! }) }
+                {
+                  label: 'Delete this sequence…',
+                  danger: true,
+                  run: () => {
+                    if (confirm(`Delete the sequence "${m.name}" for good? Its timeline is removed; the media files stay in the project.`)) tell(() => removeSequence({ id: m.sequenceId! }))
+                  }
+                }
               ]
             : [
                 { title: m.name },
@@ -195,7 +214,7 @@ export function Bin() {
           setState({ status: String((err as Error).message || err) })
         }
       }}
-      title={m.sequenceId ? (m.sequenceId === openSeq ? 'The sequence you are working in.' : 'A sequence. Drag it onto the timeline to use it inside the open sequence as one clip. Double-click to open it.') : `${m.path}\nDouble-click to open it in the source monitor (mark the part you want, then Insert or Overwrite), or drag it onto the timeline whole.\nDrag onto a folder to file it there.`}
+      title={m.sequenceId ? (m.sequenceId === openSeq ? 'The sequence you are working in.' : away.has(m.sequenceId) ? 'A sequence whose tab is closed. Double-click to open it again, or drag it onto the timeline to use it inside the open sequence as one clip.' : 'A sequence. Drag it onto the timeline to use it inside the open sequence as one clip. Double-click to open it.') : `${m.path}\nDouble-click to open it in the source monitor (mark the part you want, then Insert or Overwrite), or drag it onto the timeline whole.\nDrag onto a folder to file it there.`}
     >
       <Thumb m={m} offline={off.has(m.id)} />
       <span className="bin-name">{m.name}</span>
@@ -203,6 +222,7 @@ export function Bin() {
         {off.has(m.id) ? 'OFFLINE' : m.kind === 'image' ? `${m.width}×${m.height}` : formatDuration(m.duration)}
         {m.kind === 'video' && m.width ? ` · ${m.width}×${m.height}` : ''}
         {m.fps ? ` · ${m.fps}fps` : ''}
+        {m.sequenceId && away.has(m.sequenceId) ? <span className="bin-away"> · tab closed</span> : null}
         {m.proxy && !off.has(m.id) && <ProxyMark path={m.path} />}
         {where && <span className="bin-where"> · in {where}</span>}
       </span>

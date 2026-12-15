@@ -885,6 +885,20 @@ to look. The app shows the user a running estimate of what it has sent you.
   makes each used sequence into a temporary video file first, deepest first, and points the
   stand-in at it, so the exporter only ever sees ordinary clips; every export route must go
   through it. `nestProblem` refuses cycles; `withoutSequence` refuses one that is in use.
+  CLOSING A TAB IS NOT DELETING (2026-12-15; `withSequenceClosed`, `closeSequence`, the end of
+  `tests/sequences-test.mjs`): the × on a tab used to delete the sequence, and the owner, who
+  only wanted a shorter row, lost a cut that way. A sequence in `project.sequences` may now have
+  `closed: true`: it has no tab (`shownSequences`), and NOTHING ELSE about it changes: it is in
+  `allSequences`, has its stand-in in Media (marked "tab closed"), plays inside the sequences
+  that use it, exports, is packaged. The open sequence is never closed (`withOpenSequence`
+  builds the top level without the field, so opening one is what brings its tab back, at its
+  old place); closing the open one opens the nearest sequence that still has a tab, and the
+  last tab is refused in words. One undo step, like opening. Ways back: a double-click in
+  Media, the row's "N closed ▾" button (`.seq-away`), `openSequence`. DELETING is only in the
+  right-click menus (tab and Media: "Delete this sequence…") and asks first with `confirm`;
+  the `deleteSequence` command itself does not ask. `listSequences` gives `tab`. Anything new
+  that walks sequences uses `allSequences`; only something that draws the ROW uses
+  `shownSequences`.
   HOW MANY AND HOW DEEP (2026-12-09; `tests/manyseq-test.mjs`): any number side by side (players
   exist only for clips near the playhead, and a sequence used several times is rendered once per
   export); `MAX_NEST` = 4 levels inside the outermost sequence, and that is now ONE rule for

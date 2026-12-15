@@ -322,6 +322,10 @@ const ACTIONS_HELP = `Editor actions (times are seconds; they snap to whole fram
                                        a group of shots). The state shows the OPEN one; every command works on the open one.
 - newSequence {name?, copy?, width?, height?, fps?}   a new sequence, opened: empty with the same size, or copy: true = a copy of the open one.
 - openSequence {id? | name?}           open another sequence. renameSequence {id?, name}. deleteSequence {id? | name?} (not one used inside another).
+- closeSequence {id? | name?}          close a sequence's TAB (without one: the open sequence's). Nothing is deleted: the sequence stays in
+                                       the project and in the Media tab, and openSequence brings its tab back. listSequences gives "tab": false
+                                       for these. When the owner wants a sequence "out of the way" or "closed", use this; deleteSequence only
+                                       when they say delete.
 - nestSequence {sequence, time?, track?, audioTrack?}   put a whole sequence INTO the open one as a single clip (picture and sound). Tracks
                                        work as in place: without them nothing in the open sequence is replaced. It is the way
                                        to treat a group of footage as one piece. It trims, moves, sizes, colours like any clip; what is in it is

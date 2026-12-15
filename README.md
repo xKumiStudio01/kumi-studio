@@ -13,10 +13,10 @@
 Cut, title, color and mix a video by hand. If you use Claude Code or Codex, it can work in the<br>
 same project with you: circle what you want changed, and every change it makes is one Undo away.
 
-<a href="../../releases/latest/download/Kumi.Studio.0.1.9.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.9, 642 MB, for Windows 10 and 11" width="360"></a>
+<a href="../../releases/latest/download/Kumi.Studio.0.1.10.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.10, 642 MB, for Windows 10 and 11" width="360"></a>
 
 The button is a zip: unzip it and start. Would you rather have it installed, with the Start menu?<br>
-[The setup program](../../releases/latest/download/Kumi.Studio.0.1.9.Setup.exe) (641 MB) is the same editor.
+[The setup program](../../releases/latest/download/Kumi.Studio.0.1.10.Setup.exe) (641 MB) is the same editor.
 
 [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
 
@@ -1524,7 +1524,7 @@ closes a menu.
 | **A track name** | Add a video or audio track, Hide / Mute, Lock, Select everything on it, Remove it (when it is empty). |
 | **A marker** | Go to it, Name and colour, Delete. |
 | **A file in Media** | Open in the source monitor, Put it on the timeline at the playhead, New folder, Remove from the project. |
-| **A sequence** (its tab, or in Media) | Open, Rename, Make a copy, Put it in the open sequence, Delete. |
+| **A sequence** (its tab, or in Media) | Open, Rename, Make a copy, Put it in the open sequence, Close its tab (the sequence stays in Media), Delete (asks first). |
 
 - Right-clicking a clip that is not selected selects it first (with its sound, when Linked is on).
   Right-clicking one of several selected clips keeps them all selected, so the command applies to all.
@@ -1558,8 +1558,16 @@ of shots you want to handle as one piece.
   are working in is highlighted.
 - **+ New** makes an empty sequence with the same size and frame rate. **+ Copy of this one**
   makes a copy to try another cut in, leaving the original alone.
-- **Double-click a tab** to rename it. The **×** on a tab deletes that sequence (its timeline
-  only; the media stays in the project).
+- **Double-click a tab** to rename it.
+- **The × on a tab closes the tab. It does not delete the sequence.** A closed sequence stays in
+  the project: it is listed in the **Media** tab, marked **SEQ** and "tab closed", and a
+  double-click there opens it again with its tab back in its old place. The row also shows a
+  small **1 closed ▾** button that lists the closed ones. Use it to keep the row short when a
+  project has many cuts. Closing the tab you are working in opens the nearest tab that is left;
+  the last tab stays.
+- **To delete a sequence for good**, right-click its tab (or the sequence in Media) and choose
+  **Delete this sequence…**. It asks first. Only its timeline goes; the media stays in the
+  project, and Ctrl+Z brings the sequence back.
 - Each sequence keeps its own clips, tracks, markers, In / Out, notes, captions, size and frame
   rate. Undo works across them.
 - A project you made before sequences existed simply has one, called Sequence 1.

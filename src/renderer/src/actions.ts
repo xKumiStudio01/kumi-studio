@@ -64,7 +64,7 @@ import { TrackChain, loadCompressor } from './mixer-audio'
 import type { Track } from '../../shared/project'
 import { fileLinkWords, type FileLink, type StartInfo } from '../../shared/start'
 import { PRODUCT } from '../../shared/product'
-import { allSequences, findSequence, MAX_NEST, nestProblem, nestTrouble, openInfo, sequenceDuration, sequencesUsing, withNewSequence, withOpenSequence, withoutSequence, withSequenceMedia, withSequenceName } from '../../shared/sequences'
+import { allSequences, findSequence, MAX_NEST, nestProblem, nestTrouble, openInfo, sequenceDuration, sequencesUsing, withNewSequence, withOpenSequence, withoutSequence, withSequenceClosed, withSequenceMedia, withSequenceName } from '../../shared/sequences'
 import { BLEND_MODES, BlendMode, findBlend } from '../../shared/blend'
 import { cleanPoints, ClipMask, limitsEffects, MASK_LIMITS } from '../../shared/mask'
 import { clipBlends, clipWindow, fillScale, NEUTRAL_TRANSFORM, sizeFacts } from '../../shared/motion'
@@ -1720,14 +1720,16 @@ export function renameTemplate(a: { template: string; name: string }): { id: str
 }
 
 // ---------------- sequences ----------------
-// Every sequence of the project, in the order of their tabs.
-export function listSequences(): { id: string; name: string; open: boolean; duration: number; clips: number; width: number; height: number; fps: number; usedIn: string[] }[] {
+// Every sequence of the project, in the order of their tabs. tab: false = its tab was closed; it
+// is kept, is listed in the Media tab, and opening it brings the tab back.
+export function listSequences(): { id: string; name: string; open: boolean; tab: boolean; duration: number; clips: number; width: number; height: number; fps: number; usedIn: string[] }[] {
   const p = getState().project
   const open = openInfo(p).id
   return allSequences(p).map((s) => ({
     id: s.id,
     name: s.name,
     open: s.id === open,
+    tab: !s.closed,
     duration: Math.round(sequenceDuration(s) * 1000) / 1000,
     clips: s.clips.length,
     width: s.settings.width,
@@ -1789,6 +1791,23 @@ export function renameSequence(a: { id?: string; name: string }): { id: string; 
   if (allSequences(p).some((x) => x.id !== s.id && x.name.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a sequence called "${name}".`)
   commit(withSequenceName(p, s.id, name))
   return { id: s.id, name }
+}
+// Close a sequence's tab (by id or name; without one, the open sequence's). The sequence is KEPT:
+// it stays in the Media tab, and opening it there (or with openSequence) brings the tab back.
+// Closing the open one opens the nearest sequence that still has a tab. One undo step.
+export function closeSequence(a: { id?: string; name?: string } | string = {}): { closed: string; open: string } {
+  const p = withSequenceMedia(getState().project)
+  const ref = typeof a === 'string' ? a : a?.id || a?.name
+  const s = ref ? findSequence(p, ref) : findSequence(p, openInfo(p).id)
+  if (!s) throw new Error(`No sequence called "${ref}".`)
+  const wasOpen = s.id === openInfo(p).id
+  const next = withSequenceClosed(p, s.id)
+  if (next !== p) {
+    if (wasOpen) arrive(next)
+    else commit(next)
+  }
+  status(`Closed the tab of "${s.name}". The sequence is kept: double-click it in the Media tab to open it again.`)
+  return { closed: s.name, open: openInfo(next).name }
 }
 // Delete a sequence (its timeline; the media stays). Not the only one, and not one that is used inside another.
 export function deleteSequence(a: { id?: string; name?: string } | string): { deleted: string; open: string } {
@@ -4167,6 +4186,7 @@ export const commands: Record<string, (args?: any) => unknown> = {
   openSequence: (a: Parameters<typeof openSequence>[0]) => openSequence(a),
   renameSequence: (a: Parameters<typeof renameSequence>[0]) => renameSequence(a),
   deleteSequence: (a: Parameters<typeof deleteSequence>[0]) => deleteSequence(a),
+  closeSequence: (a?: Parameters<typeof closeSequence>[0]) => closeSequence(a || {}),
   nestSequence: (a: Parameters<typeof nestSequence>[0]) => nestSequence(a),
   sequenceFromClips: (a?: Parameters<typeof sequenceFromClips>[0]) => sequenceFromClips(a || {}),
   setBlend: (a: Parameters<typeof setBlend>[0] | string) => setBlend(typeof a === 'string' ? { mode: a } : a),

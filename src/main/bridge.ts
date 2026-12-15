@@ -147,6 +147,8 @@ function describeAction(name: string, a: any): string {
       return `Renamed a sequence to "${a?.name}"`
     case 'deleteSequence':
       return `Deleted the sequence ${typeof a === 'string' ? a : a?.name || a?.id}`
+    case 'closeSequence':
+      return `Closed the tab of ${typeof a === 'string' ? a : a?.name || a?.id ? `the sequence ${a?.name || a?.id}` : 'the open sequence'} (the sequence is kept)`
     case 'updateMarker':
       return a?.note !== undefined ? 'Wrote notes on a marker' : a?.end === null ? 'Made a section marker a point again' : a?.end !== undefined ? 'Stretched a marker over a section' : 'Changed a marker'
     case 'sequenceFromClips':
