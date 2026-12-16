@@ -40,7 +40,7 @@ The button is a zip: unzip it and start. Would you rather have it installed, wit
 <tr><td><b>Words</b></td><td>Captions and a transcript made from the speech, on your own computer. Cut the video by cutting the words, and save the captions as a <code>.srt</code> file.</td></tr>
 <tr><td><b>Fixes</b></td><td>Stabilize a shaky shot, play a clip backwards, ramp its speed, freeze a frame, and edit heavy footage on lighter copies.</td></tr>
 <tr><td><b>Export</b></td><td>MP4 (H.264 or H.265), ProRes, or the sound alone, with presets for Reels, TikTok, Shorts and feeds; several files in one go; made by your graphics card when it has one. The cut can also go on to Premiere Pro or DaVinci Resolve as a file.</td></tr>
-<tr><td><b>With an AI, if you want one</b></td><td>Claude Code or Codex works in the open project through the editor's own tools. It sees the frames you see and reads the notes you circle on the picture, and what it changes shows up in your timeline as steps you can undo. Without one, nothing is missing: every button works by hand.</td></tr>
+<tr><td><b>With an AI, if you want one</b></td><td>Claude Code, a chat in the Claude desktop app, or Codex works in the open project through the editor's own tools. It sees the frames you see and reads the notes you circle on the picture, and what it changes shows up in your timeline as steps you can undo. The regular ChatGPT chat cannot be connected: with a ChatGPT plan, use Codex. Without an AI, nothing is missing: every button works by hand.</td></tr>
 </table>
 
 **No account and no sign-in.** It runs on Windows 10 and 11 (64-bit), and comes two ways:
@@ -1835,6 +1835,10 @@ args = ['D:\Kumi Studio\resources\tools\vedit-mcp.mjs']
 env = { ELECTRON_RUN_AS_NODE = "1" }
 ```
 -->
+
+**The regular ChatGPT chat cannot be connected.** The editor's tools are a small program on your
+own computer, and that chat has no place to add one (tried on the Plus plan, December 2026). With
+a ChatGPT plan, use Codex instead: it is connected as described above.
 
 The first thing to say to a chat that has just been connected: which folder the footage is in
 and what the video is for. A new project is empty, and the AI brings the footage in itself.
