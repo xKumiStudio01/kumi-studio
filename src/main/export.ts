@@ -54,12 +54,20 @@ function rampCuts(c: Clip, a: number, b: number): [number, number][] {
 // flips: the same mirroring the picture has already had. id: a number that makes the labels unique.
 // moving: the mask has keyframes and comes as a run of pictures, one per frame it changes on; its
 // first picture belongs to frame number `first` of the stream it is multiplied with.
-function maskMul(src: string, maskInput: number, out: string, id: number, flips = '', moving: { fps: number; first: number } | null = null): string[] {
+// fps: the export's frames a second. THE MASK MUST COME IN ON THE PICTURE'S OWN CLOCK (fps=...):
+// `blend` gives its result a clock fine enough for both of its inputs, and a single PNG read by
+// itself counts 25 a second. With a picture counted in 24ths (or 30ths, 60ths) the result then
+// counted in 600ths, and the step that moves a clip to its place in the export by a whole number
+// of FRAMES (setpts=PTS+<f0 - k1>, in every way of placing a clip) moved it by that many 600ths
+// instead: a masked clip that did not start where the export starts showed for a few frames, or
+// not at all, and a masked video showed the wrong frames. Only in the export, and not at 25 fps.
+// maskstart-test holds every frame of such exports.
+function maskMul(src: string, maskInput: number, out: string, id: number, fps: number, flips = '', moving: { first: number } | null = null): string[] {
   return [
     moving
-      ? `[${maskInput}:v]fps=${moving.fps},setpts=N+${moving.first},format=rgba${flips}[mka${id}]`
+      ? `[${maskInput}:v]fps=${fps},setpts=N+${moving.first},format=rgba${flips}[mka${id}]`
       : // (the one mask picture is dated before the clip's first frame, so it is there for every frame)
-        `[${maskInput}:v]setpts=PTS-10/TB,format=rgba${flips}[mka${id}]`,
+        `[${maskInput}:v]fps=${fps},setpts=PTS-10/TB,format=rgba${flips}[mka${id}]`,
     `[mka${id}][${src}]scale2ref=flags=bilinear[mkb${id}][mkc${id}]`,
     `[mkc${id}]format=gbrap[mkd${id}]`,
     `[mkb${id}]format=gbrap[mke${id}]`,
@@ -293,7 +301,7 @@ export function buildExportArgs(
           const amoving = textLists[`mask:${c.id}`]
           if (amoving) args.push('-f', 'concat', '-safe', '0', '-i', amoving)
           else args.push('-i', amask)
-          graph.push(...maskMul(shown, input, `aw${vi}`, vi, '', amoving ? { fps, first: aw.f0 } : null))
+          graph.push(...maskMul(shown, input, `aw${vi}`, vi, fps, '', amoving ? { first: aw.f0 } : null))
           shown = `aw${vi}`
           input++
         }
@@ -446,13 +454,13 @@ export function buildExportArgs(
           graph.push(`${from}${steady}${midT},split[ea${vi}][eb${vi}]`)
           graph.push(`[ea${vi}]${headOf('', '')}[ec${vi}]`)
           graph.push(`[eb${vi}]${headOf(pre, look)}[ed${vi}]`)
-          graph.push(...maskMul(`ed${vi}`, input + 1, `ee${vi}`, vi, flips, mkList ? { fps, first: k1 } : null))
+          graph.push(...maskMul(`ed${vi}`, input + 1, `ee${vi}`, vi, fps, flips, mkList ? { first: k1 } : null))
           graph.push(`[ec${vi}][ee${vi}]overlay=format=rgb:shortest=1,format=rgba${alpha}[ef${vi}]`)
           graph.push(`[ef${vi}]${end}[${out}]`)
           return
         }
         graph.push(`${head},${mid}[mk0${vi}]`)
-        graph.push(...maskMul(`mk0${vi}`, input + 1, `mk1${vi}`, vi, flips, mkList ? { fps, first: k1 } : null))
+        graph.push(...maskMul(`mk0${vi}`, input + 1, `mk1${vi}`, vi, fps, flips, mkList ? { first: k1 } : null))
         graph.push(`[mk1${vi}]${end}[${out}]`)
       }
       // (a sequence used inside this one also goes this way when it moves or changes size over time:

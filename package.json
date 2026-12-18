@@ -1,12 +1,15 @@
 {
   "name": "video-editor",
   "productName": "Kumi Studio",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "license": "GPL-3.0-or-later",
   "private": true,
   "description": "A free desktop video editor. Edit alone, or side by side with an AI.",
   "homepage": "https://github.com/xKumiStudio01/kumi-studio",
-  "repository": { "type": "git", "url": "git+https://github.com/xKumiStudio01/kumi-studio.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xKumiStudio01/kumi-studio.git"
+  },
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

@@ -758,7 +758,7 @@ to look. The app shows the user a running estimate of what it has sent you.
   in after the clip is on its own frame clock (`lay(head, end)` in export.ts: head, then `mid`,
   then the mask, then end), numbered from the clip's frame `k1`. `setMaskOverTime {ids?, poses:
   [{time, x, y, w?, h?, rotation?, feather?}], replace?}` sets several moments at once.
-- Two timing rules learned here (maskmove-test checks both, frame by frame):
+- Three timing rules learned here (maskmove-test checks the first two, frame by frame; maskstart-test the third):
   1. A stopped player is sent to `target + 0.0005`, never exactly `target`: a time exactly on the
      line between two frames is read by the browser as the EARLIER frame on about every third
      frame, so the preview showed the frame before the playhead's.
@@ -766,6 +766,21 @@ to look. The app shows the user a running estimate of what it has sent you.
      followed by `option framerate <fps>`. Without it ffmpeg reads pictures at 25 a second and
      rounds each start time to a 25th, which put a picture one frame early or late on every
      sixth frame at 30 fps.
+  3. (2026-12-18, found in a finished film; `tests/maskstart-test.mjs`.) EVERY STREAM THAT MEETS
+     A CLIP'S PICTURE BEFORE IT IS PLACED MUST BE ON THE EXPORT'S OWN CLOCK. A clip's frames are
+     numbered on the clip's clock (`setpts=N+k1`, counted in 1/fps) and moved to their place in
+     the export by a whole number of frames (`setpts=PTS+<f0 - k1>`, in every way of placing a
+     clip). A mask that stands still came in as one PNG read by itself, which counts 25 a
+     second; ffmpeg's `blend` gives its result a clock fine enough for both inputs (24ths and
+     25ths: 600ths), so the move was made in 600ths. A masked clip that did not start where the
+     export starts showed for a few frames or not at all, and a masked video showed the wrong
+     frames: only in the export, never at 25 fps, and not when the export began at the clip
+     (which is why the suites, whose masked clips all sat at the start, never saw it).
+     `maskMul` now puts the mask through `fps=<fps>` first. `overlay` keeps its first input's
+     clock, `blend` (and anything else built on ffmpeg's frame sync without saying otherwise)
+     does not: a new filter with two inputs in a clip's chain needs both on 1/fps, and a check
+     in maskstart-test with the clip starting part-way into the export. A new suite that
+     compares export and preview should not put its only clip at time 0.
 - The markers' row (Timeline.tsx `tl-markrow`, `MARK_H`): markers are drawn and handled in a row
   of their own above the ruler, shown only when the sequence has a marker (the sticky rows under
   it start at `markH`). The owner asked for this because a section's bar on the ruler caught the
