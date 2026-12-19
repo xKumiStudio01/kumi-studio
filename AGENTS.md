@@ -1135,6 +1135,43 @@ to look. The app shows the user a running estimate of what it has sent you.
   The helper the editor starts for notes (main/agent.ts) is not told: it cannot render files.
   Not built: a button for this in the window (a person drags the file to a track and picks the
   blend mode), telling a see-through file from one on black by looking at it.
+- Footage with few key pictures, black after Play, and a drag the picture did not follow
+  (2026-12-19; engine.ts `sync` and `paint`, main/proxy.ts `keyGap`, `tests/playback-test.mjs`).
+  The owner found the program picture black after pressing Play, coming back "later" or after
+  the playhead was put somewhere else, and dragging the playhead sluggish, on a strong PC too.
+  Video from AI generators (and some phones) often has ONE key picture for a whole clip of five
+  or ten seconds, so a jump deep into a clip is decoded from the clip's start: at Full HD about
+  a second, at 4K about two (measured here). Three things, each measured before and after:
+  1. PLAYING (`sync`, the branch `active && playing`). It used to send a player to the playhead
+     whenever it was more than 0.25 s off, also while its last jump was still on its way. With
+     jumps that take longer than 0.25 s the player arrived behind, was sent again, and the
+     picture was black for as long as the clip lasted (4 s watched: 12 to 16 jumps, dark
+     throughout; now one jump, never dark). The rules now, kept per player in `chase`: NEVER
+     send a player that is still on its way (6 s, then it counts as hung); measure how long
+     each jump took (`cost`) and send the next one that far AHEAD of the playhead (`lead`, at
+     most 3 s), where it waits, paused, for the playhead (`wait`); a picture player that is up
+     to 2.5 s behind is not sent at all but runs faster (up to 4 times) until it is back, which
+     decodes only the frames in between; one that is ahead by more than 0.1 s stands still
+     until the playhead is there. Sound players keep the old rule (0.25 s, then a jump), minus
+     jumping while on the way. `playbackRate` is set in ONE place per pass (`setSpeed`).
+  2. A PICTURE STANDS IN WHILE PLAYING TOO. `held` used to be thrown away during playback, so
+     any wait was a black frame. It is now refreshed four times a second while playing, and
+     shown when the player has no frame, if it is from within 3 s of the wanted moment in the
+     file or was drawn less than 5 s ago (so not a picture from an earlier visit at a cut).
+  3. DRAGGING (`sync`, stopped). `sync` runs before the drawing in each pass. It asked for the
+     next spot in the very pass in which the last request was done, which put the player back
+     "on its way" before its picture was drawn or kept: on a quick drag the screen showed 1 or
+     2 pictures in a second and a half, with ANY footage, lighter copies included (now 77 to 91
+     with a copy; 4 to 22 from a one-key file, which is the decoding). A picture that has not
+     been drawn yet (`shown`, set in `paint`) now gets one pass first (`owed`). COUNT WHAT IS
+     DRAWN, NOT WHAT THE PLAYER HAS: proxy-test's "different pictures" reads the players' state
+     and reported 15 to 33 while the screen stood still; playback-test hashes a small copy of
+     the canvas on every refresh. Use that way for anything about how the preview feels.
+  And such a file now counts as HEAVY (`keyGap`: ffprobe reads the packets' labels of the first
+  30 s, nothing is decoded; from `KEY_GAP` = 4 s between key pictures, at 720 lines and up, 3 s
+  and longer; `MediaWeight.keyGap`, the reason "a key picture only every N seconds"), so the
+  banner offers lighter copies for it. Not done: the source monitor (one plain player, not
+  this code), and making the offer louder for someone who said "Do not ask".
 - Keys on the buttons (2026-12-09; `tests/firstlook-test.mjs`): the same tester asked for "Razor (C)"
   instead of a key that only shows on hover. A button shows its key when it has `data-key`
   (`hintFor(id, keys) || undefined`); styles.css draws it with `button[data-key]::after`, so the

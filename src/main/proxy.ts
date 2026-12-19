@@ -65,18 +65,61 @@ export function mediaWeight(file: string): Promise<MediaWeight> {
           if (bits > 8) why.push(`${bits}-bit color`)
           if (fps >= 49 && pixels >= fullHd * 0.9) why.push(`${Math.round(fps)} frames a second`)
           if (mbps >= 60) why.push('a very high data rate')
+          // (few key pictures: worked out below, from a second look at the file)
           // A WebM with see-through parts says so in a tag on its picture ("alpha_mode"). The browser
           // shows it see-through; ffmpeg only does when it reads the file with libvpx's decoder.
           const tags = Object.fromEntries(Object.entries((v.tags || {}) as Record<string, unknown>).map(([k, x]) => [k.toLowerCase(), String(x)]))
           const seeThrough = tags.alpha_mode === '1' ? ({ vp9: 'libvpx-vp9', vp8: 'libvpx' } as Record<string, string>)[String(v.codec_name)] : undefined
           // (it never counts as heavy: a lighter copy would lose the see-through parts)
           w = { heavy: why.length > 0 && !seeThrough, why: seeThrough ? [] : why, codec: String(v.codec_name || ''), width, height, fps, bits, mbps, seconds: Number(info.format?.duration) || 0, ...(seeThrough ? { seeThrough } : {}) }
+          // FEW KEY PICTURES. A jump to a moment of a video is decoded from the last key picture before
+          // it. Cameras write one about every second; AI video generators and some phones write ONE for a
+          // whole clip of five or ten seconds, so every jump deep into the clip decodes seconds of video
+          // first: dragging the playhead shows two or three pictures a second, at Full HD, on a fast PC
+          // (playback-test). A lighter copy has a key picture every 12 frames. So such a file counts as
+          // heavy too, and the banner offers the copies.
+          if (!seeThrough && w.seconds >= 3 && pixels >= fullHd * 0.4) {
+            const done = w
+            keyGap(file, done.seconds).then((gap) => {
+              const out = gap >= KEY_GAP ? { ...done, heavy: true, keyGap: gap, why: [...done.why, `a key picture only every ${Math.round(gap)} seconds`] } : done
+              weights.set(key, out)
+              resolve(out)
+            })
+            return
+          }
         }
       } catch {
         /* not a file ffprobe can read: it counts as light */
       }
       weights.set(key, w)
       resolve(w)
+    })
+  })
+}
+
+// The longest stretch without a key picture in the first half minute of a video, in seconds (0 =
+// could not tell). Only the packets' labels are read, nothing is decoded, so it is quick.
+const KEY_GAP = 4 // from here on a file is slow to jump around in
+function keyGap(file: string, seconds: number): Promise<number> {
+  return new Promise((resolve) => {
+    execFile(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+30', '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', file], { windowsHide: true, maxBuffer: 32 << 20 }, (err, out) => {
+      if (err) return resolve(0)
+      const keys: number[] = []
+      let last = 0
+      for (const line of String(out).split(/\r?\n/)) {
+        const [t, flags] = line.split(',')
+        const at = Number(t)
+        if (!Number.isFinite(at) || !flags) continue
+        last = Math.max(last, at)
+        if (flags.includes('K')) keys.push(at)
+      }
+      if (!keys.length) return resolve(0)
+      keys.sort((x, y) => x - y)
+      let gap = 0
+      for (let i = 1; i < keys.length; i++) gap = Math.max(gap, keys[i] - keys[i - 1])
+      // (and from the last key picture to the end of what was read)
+      gap = Math.max(gap, Math.min(last, seconds || last) - keys[keys.length - 1])
+      resolve(Math.round(gap * 10) / 10)
     })
   })
 }

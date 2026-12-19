@@ -16,6 +16,9 @@ export interface MediaWeight {
   // the name of the ffmpeg decoder that keeps them. ffmpeg's usual decoder for these files reads
   // the picture as solid, on black. Such a file never gets a lighter copy (that would be solid too).
   seeThrough?: string
+  // The longest stretch without a key picture, in seconds, when that is what makes the file heavy:
+  // every jump inside such a stretch is decoded from its start (video from AI generators, some phones).
+  keyGap?: number
 }
 // a file that can have a lighter copy at all
 export const canProxy = (m: MediaItem): boolean => m.kind === 'video' && m.hasVideo && !m.sequenceId

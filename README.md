@@ -13,10 +13,10 @@
 Cut, title, color and mix a video by hand. If you use Claude Code or Codex, it can work in the<br>
 same project with you: circle what you want changed, and every change it makes is one Undo away.
 
-<a href="../../releases/latest/download/Kumi.Studio.0.1.12.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.12, 642 MB, for Windows 10 and 11" width="360"></a>
+<a href="../../releases/latest/download/Kumi.Studio.0.1.13.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.13, 642 MB, for Windows 10 and 11" width="360"></a>
 
 The button is a zip: unzip it and start. Would you rather have it installed, with the Start menu?<br>
-[The setup program](../../releases/latest/download/Kumi.Studio.0.1.12.Setup.exe) (641 MB) is the same editor.
+[The setup program](../../releases/latest/download/Kumi.Studio.0.1.13.Setup.exe) (641 MB) is the same editor.
 
 [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
 
@@ -1364,6 +1364,14 @@ save it under a new name and delete the old one.
 a second), can make the preview stutter and scrubbing lag, even on a good computer. The usual
 answer is a **proxy**: a small, easy copy of the file that you edit with, while the finished
 video is still made from the original. The editor does this for you.
+
+**Video from AI generators (and some phones) counts as heavy too**, even at Full HD. A video
+file holds a full picture only now and then (a key picture) and builds the pictures in between
+from it. A camera writes one about every second. A generated clip often has a single one for
+its whole five or ten seconds, so every time you drag the playhead into it, the computer works
+its way through the clip from its start before it can show you the picture: it plays fine, but
+dragging through it is slow. The editor notices such a file ("a key picture only every 10
+seconds") and offers lighter copies, which have a key picture every 12 frames.
 
 ![The editor says that three files are heavy to edit with and offers to make lighter copies](docs/proxy-offer.png)
 

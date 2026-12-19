@@ -352,15 +352,26 @@ class Engine {
   private stale = false // the picture drawn last had a clip whose frame had not arrived yet
   // The last picture each video clip showed while stopped, kept small. While the next frame is
   // still being fetched (scrubbing), this is shown instead of a hole.
-  private held = new Map<string, { cv: HTMLCanvasElement; at: number }>()
-  private hold(key: string, v: HTMLVideoElement): void {
+  private held = new Map<string, { cv: HTMLCanvasElement; at: number; when: number }>()
+  // How each picture player is kept with the playhead WHILE PLAYING (see sync).
+  // cost: how long its last jump took, in seconds. sent: when it was last sent somewhere while
+  // playing (0 = that jump has arrived and was measured). wait: it is ahead of the playhead and
+  // stands still until the playhead is there. lead: how far ahead it was last sent.
+  // the moment of each picture player's frame that was last drawn, and the players whose newest frame is still to be drawn (see sync, stopped)
+  private shown = new WeakMap<HTMLMediaElement, number>()
+  private owed = new WeakSet<HTMLMediaElement>()
+  private chase = new WeakMap<HTMLMediaElement, { cost: number; sent: number; wait: boolean; lead: number }>()
+  private hold(key: string, v: HTMLVideoElement, every = 0): void {
     if (v.seeking) return
     let h = this.held.get(key)
     if (h && Math.abs(h.at - v.currentTime) < 1e-4) return // the same frame as last time
+    const now = performance.now()
+    if (h && every && now - h.when < every) return
     const k = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight))
     const w = Math.max(2, Math.round(v.videoWidth * k))
     const hh = Math.max(2, Math.round(v.videoHeight * k))
-    if (!h) this.held.set(key, (h = { cv: document.createElement('canvas'), at: -1 }))
+    if (!h) this.held.set(key, (h = { cv: document.createElement('canvas'), at: -1, when: 0 }))
+    h.when = now
     if (h.cv.width !== w || h.cv.height !== hh) {
       h.cv.width = w
       h.cv.height = hh
@@ -686,12 +697,68 @@ class Engine {
         if (Math.abs(el.currentTime - c.in) > 0.5 / project.settings.fps) el.currentTime = c.in
         continue
       }
-      if (el.playbackRate !== rate) el.playbackRate = Math.max(0.0625, Math.min(16, rate))
-      if (active) {
-        if (playing) {
-          if (Math.abs(el.currentTime - target) > 0.25) el.currentTime = target
-          if (el.paused) el.play().catch(() => {})
+      // (while playing, a picture player that is a little behind runs faster for a moment: `speed` below)
+      let speed = rate
+      const setSpeed = () => {
+        const want = Math.max(0.0625, Math.min(16, speed))
+        if (el.playbackRate !== want) el.playbackRate = want
+      }
+      if (active && playing) {
+        // PLAYING. The playhead runs by the clock; each player must stay with it.
+        // What this must never do is send a player to a new spot while its last jump is still on
+        // its way: a jump is decoded from the last key picture before it, and footage from AI
+        // generators and phones often has ONE key picture for a whole clip, so a jump deep into a
+        // clip takes longer than the quarter second that used to count as "too far behind". The
+        // player arrived behind, was sent again, arrived behind again, and the picture stayed
+        // black for as long as the clip lasted (playback-test).
+        const now = performance.now()
+        const picture = el instanceof HTMLVideoElement
+        const st = this.chase.get(el) || { cost: 0.12, sent: 0, wait: false, lead: 0 }
+        this.chase.set(el, st)
+        const per = Math.max(0.0625, Math.abs(rate)) // seconds of the file per second of the clock
+        const send = () => {
+          // ahead of the playhead by as long as the last jump took, so that it ARRIVES where the
+          // playhead then is (a little early: it waits there)
+          st.lead = picture ? Math.min(3, Math.max(0.05, st.cost * 1.15 + 0.04)) : 0
+          el.currentTime = target + st.lead * per
+          st.sent = now
+          st.wait = picture
+          this.asked.set(el, now)
+        }
+        if (el.seeking) {
+          if (!st.sent) st.sent = this.asked.get(el) || now // (a jump that was asked for while stopped)
+          if (now - st.sent > 6000) send() // (a request that hangs is given up on after a while)
         } else {
+          if (st.sent) {
+            st.cost = Math.min(6, (now - st.sent) / 1000) // how long that jump took: the next one aims that far ahead
+            st.sent = 0
+          }
+          const behind = (target - el.currentTime) / per // on the clock; negative = ahead
+          if (!picture) {
+            if (Math.abs(behind) > 0.25) send()
+          } else if (behind > 2.5 || behind < -Math.max(0.6, st.lead + 0.5)) send()
+          else {
+            if (behind < -0.1) st.wait = true
+            if (st.wait && behind > -0.02) st.wait = false
+            // a little behind: catch up by running faster, which decodes only the frames in
+            // between (a jump would decode everything from the key picture again, unseen)
+            if (!st.wait && behind > 0.08) speed = rate * Math.min(4, 1 + Math.round(behind * 12) / 4)
+          }
+        }
+        setSpeed()
+        if (st.wait && !el.seeking) {
+          if (!el.paused) el.pause()
+        } else if (el.paused) el.play().catch(() => {})
+        continue
+      }
+      setSpeed()
+      const st = this.chase.get(el)
+      if (st) {
+        st.wait = false
+        st.sent = 0
+      }
+      if (active) {
+        if (!playing) {
           if (!el.paused) el.pause()
           // A sound player is not heard while stopped, so it does not follow the playhead around:
           // it is put in its place once the playhead rests (and Play starts it from there). Sending
@@ -710,6 +777,16 @@ class Engine {
             if (active) this.lagging = true // the picture on screen is not the playhead's frame yet
             const now = performance.now()
             const since = this.asked.get(el) || 0
+            // THE PICTURE THAT JUST ARRIVED IS DRAWN FIRST. This runs before the drawing in each pass: asking
+            // for the next spot the moment the last request is done put the player back into "on its
+            // way" before its picture was ever drawn or kept, so during a quick drag the screen showed
+            // one or two pictures in a second and a half however fast they arrived (playback-test
+            // counts what is drawn). So a picture that has not been drawn yet gets this one pass.
+            if (!el.seeking && this.shown.get(el) !== el.currentTime && !this.owed.has(el)) {
+              this.owed.add(el)
+              continue
+            }
+            this.owed.delete(el)
             if (!el.seeking || now - since > 4000) { // (a request that hangs is given up on after a while)
               // (a hair past the frame's own start: a time that lands exactly on the line between two
               // frames is read by the browser as the earlier one on about every third frame, which
@@ -723,7 +800,10 @@ class Engine {
         if (!el.paused) el.pause()
         // pre-roll the next clip so the cut is clean
         const first = Math.max(0, c.in - shift - (b?.lead || 0) * rate)
-        if (t < from && Math.abs(el.currentTime - first) > 0.05) el.currentTime = first
+        if (t < from && Math.abs(el.currentTime - first) > 0.05 && !(el.seeking && performance.now() - (this.asked.get(el) || 0) < 4000)) {
+          el.currentTime = first
+          this.asked.set(el, performance.now())
+        }
       }
     }
     if (!n) {
@@ -922,6 +1002,9 @@ class Engine {
             this.stale = true
             const h = this.held.get(key)
             if (!h) return
+            // (while playing, only a picture from nearby in the file, or one that showed a moment ago (the playhead
+            // was just put somewhere else): one from an earlier visit to this clip would be a wrong flash at a cut)
+            if (getPlayhead().playing && Math.abs(h.at + (this.els.get(key)?.shift || 0) - sourceAt(c, t)) > 3 * Math.max(1, speedAt(c, t - c.start)) && performance.now() - h.when > 5000) return
             el = h.cv
             sw = h.cv.width
             sh = h.cv.height
@@ -929,9 +1012,10 @@ class Engine {
             sw = got.videoWidth
             sh = got.videoHeight
             el = got
-            // (only while stopped: during playback every frame is new, and the copy would cost time for nothing)
-            if (getPlayhead().playing) this.held.delete(key)
-            else if (sw && sh) this.hold(key, got)
+            if (!got.seeking) this.shown.set(got, got.currentTime)
+            // (while stopped: every picture. While playing: four a second, so that a player that falls
+            // behind or is sent somewhere else leaves its last picture standing instead of a black frame)
+            if (sw && sh) this.hold(key, got, getPlayhead().playing ? 250 : 0)
           }
         } else return
       }
