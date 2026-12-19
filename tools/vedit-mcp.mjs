@@ -120,7 +120,7 @@ function timelineText(s) {
   if (!p.media.length && !(p.clips || []).length)
     lines.push(
       '',
-      'This project is EMPTY. That is normal for a new one, and you can fill it yourself: ask the user which folder their footage is in, then run_action importFolder {path} (or importPaths {paths: [...], placeAt: 0} to also lay the files on the timeline one after another). To carry on with a saved project instead: run_action open <file.vedit>. Save a new project once with run_action saveTo <file.vedit> so Live sync keeps it saved; ask the user where.'
+      'This project is EMPTY. That is normal for a new one, and you can fill it yourself: ask the user which folder their footage is in, then run_action importFolder {path} (or importPaths {paths: [...], placeAt: 0} to also lay the files on the timeline one after another). To carry on with a saved project instead: run_action open <file.vedit>. Save a new project once with run_action saveTo <file.vedit> so Live sync keeps it saved; ask the user where. If you are bringing over an edit you made outside the editor: its effects come too, each as a clip of its own (see addOverlay under run_action).'
     )
   return lines.join('\n')
 }
@@ -183,6 +183,30 @@ const ACTIONS_HELP = `Editor actions (times are seconds; they snap to whole fram
                                        there is replaced). Name none and nothing is replaced: it lands where there is room, V1 / A1
                                        first, then the next free tracks, then a new track. Name one and its other half (the sound of
                                        a picture, the picture of a sound) finds free room by itself.
+- addOverlay {path | mediaId, time?, duration?, blend?, name?, track?, sound?, bin?}   AN EFFECT MADE OUTSIDE THE EDITOR (a flare, a light
+                                       leak, particles, a glow, an animated graphic you rendered in code) laid over the picture as a clip
+                                       of its own, in one step: the file is brought in (Media folder "Effects"; bin: another name, or null),
+                                       goes on a free video track ABOVE everything that shows during its stretch (a new track when
+                                       needed; nothing is ever replaced), and gets its blend mode and name. time = where it starts
+                                       (default: the playhead), duration = shorter than the file. blend: "screen" for an effect rendered
+                                       on BLACK (black disappears), "add" for a stronger one, "multiply" for one on white; leave it out
+                                       for a file with see-through parts (a WebM with an alpha channel, a PNG). sound: true brings the
+                                       file's sound along. Returns {ids, track, text}.
+                                       BRINGING AN EDIT OVER: when you made or changed a video OUTSIDE the editor (ffmpeg, a script, any
+                                       tool) and the user wants that edit in the editor, rebuild it from the ORIGINAL footage with the
+                                       editor's own clips and settings, and carry EVERY effect over in the same go, without being asked:
+                                       1. what the editor has itself (color, LUTs, blur, sharpen, speed, reverse, fades, transitions,
+                                          masks, blend modes, titles, shapes, captions, adjustment layers): set it with those actions,
+                                          so the user can still change it;
+                                       2. anything that lies OVER the picture: render it alone, the length it lasts, at the sequence's
+                                          size and frame rate, on black (or see-through), one file per effect, and addOverlay each at
+                                          its moment. Never bake it into the footage;
+                                       3. only a change to the footage's own pixels that the editor has no setting for (a warp, a
+                                          glitch that moves the picture): render that ONE clip with it as a new file (never over the
+                                          original), use it in place of the clip, and tell the user which clips that is.
+                                       Keep rendered files in a folder beside the project file (ask where when the project is not
+                                       saved yet), never in a temp folder: the project needs them for as long as it exists. Then say
+                                       which effects came over as layers, which as settings, and name any that could not be carried over.
 - moveClips {ids, by, solo?}           slide clips along the timeline by "by" seconds (negative = earlier); linked audio follows unless solo: true
 - unlink {ids?} / link {ids?}          unlink a video clip from its own sound for good (each then moves and trims alone), or link clips together.
                                        setLinkedSelection false makes clicks, moves and trims handle linked clips one at a time without unlinking them.
@@ -761,7 +785,7 @@ async function handle(msg) {
         capabilities: { tools: {} },
         serverInfo: { name: 'vedit', title: NAME, version: '0.2.0' },
         instructions:
-          'Tools for ' + NAME + ', the video editor the user has open. Start with get_timeline (it also gives the rules the owner set for every video: follow them), read get_notes, use say to narrate each step, check your work with get_frame or screenshot, and use ask_user instead of guessing. Never relink media unless the user asks, and never move or delete their footage.'
+          'Tools for ' + NAME + ', the video editor the user has open. Start with get_timeline (it also gives the rules the owner set for every video: follow them), read get_notes, use say to narrate each step, check your work with get_frame or screenshot, and use ask_user instead of guessing. When you bring an edit you made outside the editor into it, carry every effect over as well, each as a clip of its own over the footage (run_action addOverlay; its description says how). Never relink media unless the user asks, and never move or delete their footage.'
       })
     case 'ping':
       return reply({})

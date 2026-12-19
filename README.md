@@ -13,10 +13,10 @@
 Cut, title, color and mix a video by hand. If you use Claude Code or Codex, it can work in the<br>
 same project with you: circle what you want changed, and every change it makes is one Undo away.
 
-<a href="../../releases/latest/download/Kumi.Studio.0.1.11.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.11, 642 MB, for Windows 10 and 11" width="360"></a>
+<a href="../../releases/latest/download/Kumi.Studio.0.1.12.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.12, 642 MB, for Windows 10 and 11" width="360"></a>
 
 The button is a zip: unzip it and start. Would you rather have it installed, with the Start menu?<br>
-[The setup program](../../releases/latest/download/Kumi.Studio.0.1.11.Setup.exe) (641 MB) is the same editor.
+[The setup program](../../releases/latest/download/Kumi.Studio.0.1.12.Setup.exe) (641 MB) is the same editor.
 
 [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
 
@@ -40,7 +40,7 @@ The button is a zip: unzip it and start. Would you rather have it installed, wit
 <tr><td><b>Words</b></td><td>Captions and a transcript made from the speech, on your own computer. Cut the video by cutting the words, and save the captions as a <code>.srt</code> file.</td></tr>
 <tr><td><b>Fixes</b></td><td>Stabilize a shaky shot, play a clip backwards, ramp its speed, freeze a frame, and edit heavy footage on lighter copies.</td></tr>
 <tr><td><b>Export</b></td><td>MP4 (H.264 or H.265), ProRes, or the sound alone, with presets for Reels, TikTok, Shorts and feeds; several files in one go; made by your graphics card when it has one. The cut can also go on to Premiere Pro or DaVinci Resolve as a file.</td></tr>
-<tr><td><b>With an AI, if you want one</b></td><td>Claude Code, a chat in the Claude desktop app, or Codex works in the open project through the editor's own tools. It sees the frames you see and reads the notes you circle on the picture, and what it changes shows up in your timeline as steps you can undo. The regular ChatGPT chat cannot be connected: with a ChatGPT plan, use Codex. Without an AI, nothing is missing: every button works by hand.</td></tr>
+<tr><td><b>With an AI, if you want one</b></td><td>Claude Code, a chat in the Claude desktop app, or Codex works in the open project through the editor's own tools. It sees the frames you see and reads the notes you circle on the picture, and what it changes shows up in your timeline as steps you can undo. An edit it made by itself in a chat comes into the editor with its effects as clips of their own. The regular ChatGPT chat cannot be connected: with a ChatGPT plan, use Codex. Without an AI, nothing is missing: every button works by hand.</td></tr>
 </table>
 
 **No account and no sign-in.** It runs on Windows 10 and 11 (64-bit), and comes two ways:
@@ -1768,6 +1768,23 @@ than one mask on a clip.
 - **From a chat instead.** In a Claude Code or Codex chat you can still say "check my notes", or
   "watch my notes" to keep that chat watching; while it watches, **Send notes** hands them to the
   chat (or each note goes to it as you save it, with *each one right away*).
+- **An edit the AI made in the chat, brought into the editor.** An AI can cut a video by itself in
+  a chat, in code, and add effects there that the editor does not have: a flare, a light leak,
+  sparks. When you then say "bring this edit into the editor", it rebuilds the cut from your
+  footage and brings the effects along without being asked:
+  - what the editor has itself (color, blur, speed, fades, transitions, titles, masks) is set with
+    the editor's own controls, so you can change it afterwards;
+  - an effect that lies over the picture becomes **a clip of its own on a track above the
+    footage**. The AI makes a small video file of just that effect, usually on black, and sets the
+    clip's blend mode to Screen so the black disappears (see
+    [Blend modes and masks](#blend-modes-and-masks)). You can move it, trim it, fade it or switch
+    it off like any other clip. The files are listed in the Media tab's folder **Effects**;
+  - only an effect that bends the footage itself and that the editor has no control for (a warp)
+    is made into a new file of that one clip, and the AI tells you which clips those are.
+
+  The effect files belong to the project from then on: keep them with it (Package Project copies
+  them along). An effect file you bought or made yourself is laid over the picture the same way:
+  drag it to a track above your footage and choose its blend mode in the Clip tab.
 - **Working with AI panel** (right side). Every step the AI takes shows up here in plain words. When
   it is unsure it asks you a question at the top of this panel (the taskbar button blinks); click an
   answer or type your own.

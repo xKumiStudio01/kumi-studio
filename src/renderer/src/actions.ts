@@ -84,7 +84,7 @@ import { canReverse, fileIn } from '../../shared/reverse'
 import { withReverse } from './ops'
 import { STABILIZE_CHOICES } from '../../shared/stabilize'
 import { activeLuts, cleanWheels, ClipLut, ClipWheels, colorControlsInUse, ColorWheel, lutsOf, slidersNeutral, WHEEL_RANGES, WheelRange, withLutList } from '../../shared/project'
-import { trackOf, withClipLuts, withVideoStyle } from './ops'
+import { placeOverlay, trackOf, withClipLuts, withVideoStyle } from './ops'
 import type { Pointed } from './ops'
 import { clipEnd, noteUnanswered, noteWaiting } from '../../shared/project'
 import { cleanLutName, Lut, LUT_MAX_SIZE, lutAmountOf } from '../../shared/lut'
@@ -644,6 +644,59 @@ export async function importPaths(paths: string[], placeAt?: number, bin?: strin
     for (const m of items) t = placeEnd(place(m.id, t), t)
   }
   return items
+}
+
+// An effect that was made OUTSIDE the editor (rendered by an AI in code, or bought as a file) laid
+// over the picture as a clip of its own: the file is brought in (into the Media folder "Effects"
+// unless `bin` says otherwise), goes on a free video track above everything that shows during
+// its stretch, and gets its blend mode and name. One undo step. Nothing is ever replaced.
+export async function addOverlay(a: { path?: string; mediaId?: string; time?: number; duration?: number; blend?: string; name?: string; track?: string; sound?: boolean; bin?: string | null }): Promise<{ ids: string[]; mediaId: string; track: string; newTrack: boolean; start: number; duration: number; blend: BlendMode; text: string }> {
+  if (!a?.path && !a?.mediaId) throw new Error('addOverlay needs the effect\'s file: path (a video or picture file), or mediaId of one already in the project.')
+  const blend = a.blend ? findBlend(a.blend) : null
+  if (a.blend && !blend) throw new Error(`No blend mode called "${a.blend}". There are: ${BLEND_MODES.map((b) => b.name).join(', ')}`)
+  let p = getState().project
+  let m: MediaItem | undefined
+  if (a.mediaId) {
+    m = p.media.find((x) => x.id === a.mediaId)
+    if (!m) throw new Error(`No media "${a.mediaId}" in this project.`)
+  } else {
+    m = p.media.find((x) => pathKey(x.path) === pathKey(a.path!))
+    if (!m) {
+      const probed = await window.api.probe([a.path!])
+      if (!probed.length) throw new Error(`"${a.path}" is not a video or picture file the editor can read (or it is not there).`)
+      p = getState().project // (the look at the file took a moment)
+      m = probed[0]
+      const want = a.bin === null ? '' : (a.bin || 'Effects').trim()
+      let bins = p.bins || []
+      if (want) {
+        let bin = findBin(p, want)
+        if (!bin) {
+          bin = { id: newId('b'), name: want }
+          bins = [...bins, bin]
+        }
+        m = { ...m, binId: bin.id }
+      }
+      p = { ...p, bins, media: [...p.media, m] }
+    }
+  }
+  if (m.sequenceId) throw new Error('That is a sequence: put it in with nestSequence.')
+  let track: string | undefined
+  if (a.track) {
+    const t = p.tracks.find((x) => x.kind === 'video' && (x.id === a.track || x.name.toLowerCase() === String(a.track).toLowerCase()))
+    if (!t) throw new Error(`No video track called "${a.track}".`)
+    track = t.id
+  }
+  const r = placeOverlay(p, m, a.time ?? getPlayhead().time, { duration: a.duration, blend: blend?.id, name: a.name, track, sound: a.sound })
+  commit(r.project)
+  setState({ selection: r.ids })
+  const c = r.project.clips.find((x) => x.id === r.ids[0])!
+  const mode: BlendMode = c.blend || 'normal'
+  const text =
+    `"${c.name || m.name}" is on ${r.track}${r.made ? ' (a new track)' : ''} from ${c.start.toFixed(2)} to ${clipEnd(c).toFixed(2)} s, over the picture` +
+    (mode !== 'normal' ? `, blend mode ${findBlend(mode)?.name || mode}.` : '.') +
+    (m.hasAudio && !a.sound ? ' Its sound was left out (sound: true brings it along).' : '')
+  status(text)
+  return { ids: r.ids, mediaId: m.id, track: r.track, newTrack: r.made, start: c.start, duration: c.duration, blend: mode, text }
 }
 
 // The project is named after its file, so a packaged folder gets a sensible name.
@@ -4132,6 +4185,7 @@ export const commands: Record<string, (args?: any) => unknown> = {
   renameBin: (a: { bin: string; name: string }) => renameBin(a),
   deleteBin: (a: { bin: string } | string) => deleteBin(typeof a === 'string' ? { bin: a } : a),
   moveToBin: (a: { mediaIds: string[]; bin: string | null }) => moveToBin(a),
+  addOverlay: (a: Parameters<typeof addOverlay>[0]) => addOverlay(a),
   place: (a: { mediaId: string; time: number; videoTrack?: string; audioTrack?: string }) =>
     place(a.mediaId, a.time, a.videoTrack, a.audioTrack),
   play: () => engine.play(),

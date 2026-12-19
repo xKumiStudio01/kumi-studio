@@ -214,6 +214,64 @@ export function placeMedia(src: Project, m: MediaItem, time: number, videoTrackI
   return { project: p, ids, replaced, moved }
 }
 
+// Lay a file OVER the picture: an effect that was made outside the editor (a flare, a light leak,
+// particles, an animated graphic) as a clip of its own, so its timing can still be changed.
+// It never replaces anything: it goes on the lowest unlocked video track above everything that
+// shows during its stretch (a new track when there is none), or on `track` when that stretch is
+// free there. Its sound comes along only when asked for (an effect's file is usually silent).
+export interface Overlaid {
+  project: Project
+  ids: string[] // the picture first, then its sound when that came along
+  track: string // the name of the video track it went on
+  made: boolean // a track was added for it
+}
+export function placeOverlay(src: Project, m: MediaItem, time: number, o: { duration?: number; blend?: BlendMode | null; name?: string; track?: string; sound?: boolean } = {}): Overlaid {
+  if (!m.hasVideo) throw new Error(`"${m.name}" has no picture, so it cannot be laid over the picture.`)
+  const p = clone(src)
+  const fps = p.settings.fps
+  const start = snapToFrame(Math.max(0, time), fps)
+  const whole = m.kind === 'image' ? 36000 : Math.floor(m.duration * fps + 1e-6) / fps || frame(p)
+  const asked = o.duration && o.duration > 0 ? Math.max(frame(p), Math.round(o.duration * fps) / fps) : m.kind === 'image' ? 5 : whole
+  const duration = Math.min(asked, whole)
+  const end = start + duration
+  const under = (trackId: string) => p.clips.filter((c) => c.trackId === trackId && clipEnd(c) > start + EPS && c.start < end - EPS)
+  const rows = p.tracks.filter((t) => t.kind === 'video')
+  let to: Track | undefined
+  let made = false
+  if (o.track) {
+    to = rows.find((t) => t.id === o.track)
+    if (!to) throw new Error(`No video track "${o.track}".`)
+    if (to.locked) throw new Error(`${to.name} is locked.`)
+    if (under(to.id).length) throw new Error(`${to.name} is not free from ${start.toFixed(2)} to ${end.toFixed(2)} s. Leave "track" out and it goes on a free track above the picture.`)
+  } else {
+    // above the highest track that shows something during the stretch (V1 counts even when it is empty there)
+    let top = 0
+    rows.forEach((t, i) => {
+      if (under(t.id).length) top = Math.max(top, i)
+    })
+    to = rows.slice(top + 1).find((t) => !t.locked)
+    if (!to) {
+      to = pushTrack(p, 'video')
+      made = true
+    }
+  }
+  const linkId = o.sound && m.hasAudio ? newId('l') : undefined
+  const c: Clip = { id: newId('c'), mediaId: m.id, trackId: to.id, start, in: 0, duration, volume: 1, linkId }
+  if (o.blend && o.blend !== 'normal' && BLEND_MODES.some((b) => b.id === o.blend)) c.blend = o.blend
+  const name = (o.name || '').trim().slice(0, 80)
+  if (name) c.name = name
+  p.clips.push(c)
+  const ids = [c.id]
+  if (linkId) {
+    const sound = p.tracks.find((t) => t.kind === 'audio' && !t.locked && !under(t.id).length) || pushTrack(p, 'audio')
+    const s: Clip = { id: newId('c'), mediaId: m.id, trackId: sound.id, start, in: 0, duration, volume: 1, linkId }
+    if (name) s.name = name
+    p.clips.push(s)
+    ids.push(s.id)
+  }
+  return { project: p, ids, track: to.name, made }
+}
+
 // Move clips by dt seconds, and optionally shift them across tracks of the grabbed kind.
 export function moveClips(src: Project, ids: string[], dt: number, rowShift: { kind: 'video' | 'audio'; by: number } | null): Project {
   const p = clone(src)

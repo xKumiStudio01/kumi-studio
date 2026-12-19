@@ -1112,6 +1112,29 @@ to look. The app shows the user a running estimate of what it has sent you.
   Overwrite from the source monitor and paste are NOT this: they say "over what is there" and do
   it. Anything new that puts a clip on the timeline without the person naming BOTH tracks must
   go through `place` so it cannot quietly replace footage.
+- Effects made outside the editor (2026-12-19; `placeOverlay` in ops.ts, `addOverlay` in actions.ts,
+  `tests/overlay-test.mjs`): an AI cut a video in code in a chat, with flares, and was then asked
+  to bring the edit into the editor. The cut came over and the flares did not, because an effect
+  made in code exists only inside the chat's own render; asked a second time, the AI rendered
+  each flare on black and laid it on a track above with blend mode Screen, which is what the
+  owner wants to happen the first time, for everyone. Two parts:
+  - `addOverlay {path | mediaId, time?, duration?, blend?, name?, track?, sound?, bin?}`: the file
+    is brought in (Media folder "Effects" unless `bin`; the same path twice is one media item),
+    goes on the lowest unlocked video track ABOVE the highest track that shows anything during
+    its stretch (never V1; a new track when there is none), gets blend mode and name. ONE undo
+    step for file, folder, track and clip. It NEVER replaces anything: a named `track` that is
+    taken there is refused in words. The file's sound comes only with `sound: true` (linked, on
+    a free sound track). Returns `text`, which is also the status line.
+  - WHAT AN AI IS TOLD is in tools/vedit-mcp.mjs, in three places: the `addOverlay` entry of
+    `ACTIONS_HELP` (the block "BRINGING AN EDIT OVER": the editor's own settings first, anything
+    over the picture as its own file and clip, a baked clip only for what bends the footage and
+    has no setting, files kept beside the project, then say what came over how), one sentence
+    in the server's `instructions`, and one in the "This project is EMPTY" text of
+    `timelineText` (a moved edit starts in an empty project). The suite reads all three over
+    stdio. When the editor gains an effect of its own, add it to the list in point 1 there.
+  The helper the editor starts for notes (main/agent.ts) is not told: it cannot render files.
+  Not built: a button for this in the window (a person drags the file to a track and picks the
+  blend mode), telling a see-through file from one on black by looking at it.
 - Keys on the buttons (2026-12-09; `tests/firstlook-test.mjs`): the same tester asked for "Razor (C)"
   instead of a key that only shows on hover. A button shows its key when it has `data-key`
   (`hintFor(id, keys) || undefined`); styles.css draws it with `button[data-key]::after`, so the
