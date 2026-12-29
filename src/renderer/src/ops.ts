@@ -1,7 +1,8 @@
 // Pure timeline operations. Each takes a project and returns a NEW project.
 import { ClipLut, lutsOf, withLutList, localAtOffset, sourceOffset, speedAt, Clip, clipEnd, ClipColor, isDrawn, isNeutralColor, MediaItem, newId, Project, ShapeProps, sourceAt, TextAnim, TextProps, Track, Transform } from '../../shared/project'
 import { isNeutralTransform, NEUTRAL_TRANSFORM } from '../../shared/motion'
-import { KEY_PROPS, keyNear, MASK_KEY_FIELD, MASK_KEY_PROPS, shiftKeys, stretchKeys, transformAt, withKey, withoutKey } from '../../shared/keys'
+import { KEY_PROPS, keyPropsOf, keyNear, MASK_KEY_FIELD, MASK_KEY_PROPS, shiftKeys, stretchKeys, transformAt, withKey, withoutKey } from '../../shared/keys'
+import { CAM_FIELDS, camProp, cleanCamera, cleanSubject, sceneAt, SUB_FIELDS, subProp, type SceneCamera, type SceneProps, type SubField } from '../../shared/scene'
 import type { Key, KeyProp } from '../../shared/project'
 import { cleanFx, ClipFx, isNeutralFx } from '../../shared/fx'
 import { BlendMode, BLEND_MODES } from '../../shared/blend'
@@ -40,7 +41,7 @@ export function withClipColor(src: Project, ids: Set<string>, color: ClipColor |
 export function withClipLuts(src: Project, ids: Set<string>, change: (list: ClipLut[], c: Clip) => ClipLut[]): Project {
   let out = src
   for (const c of src.clips) {
-    if (!ids.has(c.id) || c.kind === 'text' || c.kind === 'shape') continue
+    if (!ids.has(c.id) || c.kind === 'text' || c.kind === 'shape' || c.kind === 'scene') continue
     out = withClipColor(out, new Set([c.id]), withLutList({ brightness: 1, contrast: 1, saturation: 1, ...(c.color || {}) }, change(lutsOf(c.color), c)))
   }
   return out
@@ -373,7 +374,7 @@ export function withShape(src: Project, ids: Set<string>, patch: Partial<ShapePr
   const clips = src.clips.map((c) => (ids.has(c.id) && c.kind === 'shape' && c.shape ? { ...c, shape: { ...c.shape, ...patch } } : c))
   return { ...src, clips }
 }
-function addDrawnClip(src: Project, time: number, duration: number, what: Pick<Clip, 'kind' | 'text' | 'shape' | 'adjust'>, trackId?: string): { project: Project; id: string } {
+function addDrawnClip(src: Project, time: number, duration: number, what: Pick<Clip, 'kind' | 'text' | 'shape' | 'adjust' | 'scene'>, trackId?: string): { project: Project; id: string } {
   const p = clone(src)
   const fps = p.settings.fps
   time = snapToFrame(Math.max(0, time), fps)
@@ -1084,7 +1085,7 @@ export function removeTrack(src: Project, id: string, withClips = false): Projec
 export function withFx(src: Project, ids: Set<string>, patch: Partial<ClipFx> | null): Project {
   const video = new Set(src.tracks.filter((t) => t.kind === 'video').map((t) => t.id))
   const clips = src.clips.map((c) => {
-    if (!ids.has(c.id) || !video.has(c.trackId) || c.kind === 'text' || c.kind === 'shape') return c
+    if (!ids.has(c.id) || !video.has(c.trackId) || c.kind === 'text' || c.kind === 'shape' || c.kind === 'scene') return c
     const next: Clip = { ...c }
     const fx = patch ? cleanFx({ ...(c.fx || {}), ...patch }) : {}
     if (isNeutralFx(fx)) delete next.fx
@@ -1143,6 +1144,68 @@ export function addAdjustClip(src: Project, time: number, duration: number, trac
 export function withAdjustAmount(src: Project, ids: Set<string>, amount: number): Project {
   const a = Math.round(Math.max(0, Math.min(1, amount)) * 1000) / 1000
   return { ...src, clips: src.clips.map((c) => (ids.has(c.id) && c.kind === 'adjust' ? { ...c, adjust: { amount: a } } : c)) }
+}
+
+// ================= 3D shots (shared/scene.ts) =================
+// A 3D shot lands like a title: on the lowest video track that is free above what is there.
+export function addSceneClip(src: Project, time: number, duration: number, scene: SceneProps, trackId?: string): { project: Project; id: string } {
+  return addDrawnClip(src, time, duration, { kind: 'scene', scene }, trackId)
+}
+// Change the scene of 3D shots (whatever `change` returns takes its place).
+export function withScene(src: Project, ids: Set<string>, change: (sc: SceneProps, c: Clip) => SceneProps): Project {
+  return { ...src, clips: src.clips.map((c) => (ids.has(c.id) && c.kind === 'scene' && c.scene ? { ...c, scene: change(c.scene, c) } : c)) }
+}
+const keyAt = (c: Clip, time: number, v: number): Key => ({ t: Math.round((time - c.start) * 1000) / 1000, v: Math.round(v * 10000) / 10000 })
+// Change a shot's camera at timeline time `time`: a setting that is animated gets a keyframe there,
+// one that is not just changes (`key`: give every setting named a keyframe, animated or not).
+export function withCameraAt(src: Project, id: string, patch: Partial<SceneCamera>, time: number, key = false): Project {
+  const clip = src.clips.find((c) => c.id === id)
+  if (!clip?.scene) return src
+  const ids = new Set([id])
+  let p = src
+  const plain: Partial<SceneCamera> = {}
+  for (const f of CAM_FIELDS) {
+    const v = patch[f]
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue
+    const prop = camProp(f)
+    if (key || clip.keys?.[prop]?.length) p = withKeys(p, ids, prop, (c, keys) => withKey(keys, keyAt(c, time, v)))
+    else plain[f] = v
+  }
+  return Object.keys(plain).length ? withScene(p, ids, (sc) => ({ ...sc, camera: cleanCamera(plain, sc.camera) })) : p
+}
+// The same for one subject of a shot: where it is, which way it faces, how big it is.
+export function withSubjectAt(src: Project, id: string, subject: string, patch: Partial<Record<SubField, number>>, time: number, key = false): Project {
+  const clip = src.clips.find((c) => c.id === id)
+  if (!clip?.scene?.subjects.some((s) => s.id === subject)) return src
+  const ids = new Set([id])
+  let p = src
+  const plain: Partial<Record<SubField, number>> = {}
+  for (const f of SUB_FIELDS) {
+    const v = patch[f]
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue
+    const prop = subProp(subject, f)
+    if (key || clip.keys?.[prop]?.length) p = withKeys(p, ids, prop, (c, keys) => withKey(keys, keyAt(c, time, v)))
+    else plain[f] = v
+  }
+  return Object.keys(plain).length ? withScene(p, ids, (sc) => ({ ...sc, subjects: sc.subjects.map((s) => (s.id === subject ? cleanSubject(plain, s) : s)) })) : p
+}
+// Take a shot's camera MOVE away: every keyframe the camera has goes, and the camera stays as it
+// is at `time` (timeline seconds), so the picture at that moment does not change.
+export function withoutCameraMove(src: Project, id: string, time: number): Project {
+  const clip = src.clips.find((c) => c.id === id)
+  if (!clip?.scene) return src
+  const ids = new Set([id])
+  const now = sceneAt(clip, time).camera
+  let p = src
+  for (const f of CAM_FIELDS) p = withKeys(p, ids, camProp(f), () => undefined)
+  return withScene(p, ids, (sc) => ({ ...sc, camera: cleanCamera(now, sc.camera) }))
+}
+// Take a subject out of a shot, with every keyframe it had.
+export function withoutSubject(src: Project, id: string, subject: string): Project {
+  const ids = new Set([id])
+  let p = withScene(src, ids, (sc) => ({ ...sc, subjects: sc.subjects.filter((s) => s.id !== subject) }))
+  for (const f of SUB_FIELDS) p = withKeys(p, ids, subProp(subject, f), () => undefined)
+  return p
 }
 
 // ================= a video style =================
@@ -1305,7 +1368,7 @@ export function withKeyTimeMoved(src: Project, id: string, from: number, to: num
   if (!clip?.keys) return src
   const t = Math.round(Math.max(0, Math.min(clip.duration, to)) * 1000) / 1000
   let p = src
-  for (const prop of KEY_PROPS) {
+  for (const prop of keyPropsOf(clip)) {
     const old = keyNear(clip.keys[prop], from)
     if (old) p = withKeyMoved(p, id, prop, old.t, { t, v: old.v })
   }
@@ -1316,7 +1379,7 @@ export function withKeysAt(src: Project, id: string, at: number, change: { remov
   const clip = src.clips.find((c) => c.id === id)
   if (!clip?.keys) return src
   let p = src
-  for (const prop of KEY_PROPS) {
+  for (const prop of keyPropsOf(clip)) {
     const old = keyNear(clip.keys[prop], at)
     if (!old) continue
     p = withKeys(p, new Set([id]), prop, (_c, keys) => {

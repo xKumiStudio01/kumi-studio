@@ -2,12 +2,13 @@
 // and calls openMenu. ContextMenu.tsx shows it. Every item runs a command that already exists
 // (the same ones the buttons, the keys and the AI use), and shows that command's key next to it.
 import { clipEnd, isDrawn } from '../../shared/project'
-import {
+import { addScene,
   addAdjustment,
   addMarker,
   addText,
   copyClips,
   cutClips,
+  cutScenes,
   cutTime,
   freezeFrame,
   hasClipboard,
@@ -88,7 +89,7 @@ export function clipMenu(clipId: string, time: number): (MenuEntry | null)[] {
   const linked = picked.some((x) => x.linkId)
   const file = !isDrawn(c)
   const speed = c.freeze ? 0 : c.speed || 1
-  const name = c.kind === 'text' ? `Title: ${(c.text?.text || '').split('\n')[0].slice(0, 28)}` : c.kind === 'shape' ? c.shape?.name || 'Shape' : c.kind === 'adjust' ? c.name || 'Adjustment layer' : c.name || m?.name || 'Clip'
+  const name = c.kind === 'text' ? `Title: ${(c.text?.text || '').split('\n')[0].slice(0, 28)}` : c.kind === 'shape' ? c.shape?.name || 'Shape' : c.kind === 'scene' ? c.name || c.scene?.name || '3D shot' : c.kind === 'adjust' ? c.name || 'Adjustment layer' : c.name || m?.name || 'Clip'
   const speedItem = (label: string, value: number): MenuItem => ({ label, checked: Math.abs(speed - value) < 0.001, run: () => setSpeed({ speed: value }) })
   return [
     { title: picked.length > 1 ? `${picked.length} clips` : name },
@@ -105,6 +106,9 @@ export function clipMenu(clipId: string, time: number): (MenuEntry | null)[] {
         split()
       }
     },
+    file && video && m?.kind === 'video' && !m.sequenceId && !c.freeze
+      ? { label: 'Cut at scene changes', disabled: !!c.reverse, why: c.reverse ? 'Not for a clip that plays backwards' : 'For a film that came as one file: finds the cuts inside this clip and cuts it there, sound included, so every shot is a clip of its own', run: () => cutScenes() }
+      : null,
     { label: 'Delete (leaves a gap)', hint: key('delete'), danger: true, run: () => remove(false) },
     { label: 'Ripple delete (closes the gap)', hint: key('rippleDelete'), danger: true, run: () => remove(true) },
     'sep',
@@ -178,6 +182,7 @@ export function laneMenu(trackId: string, time: number): (MenuEntry | null)[] {
     { label: 'Add a marker here', hint: key('addMarker'), run: () => addMarker({ time }) },
     t.kind === 'video' ? { label: 'Add a title here', hint: key('addText'), run: () => addText({ time }) } : null,
     t.kind === 'video' ? { label: 'Add an adjustment layer here', run: () => addAdjustment({ time }) } : null,
+    t.kind === 'video' ? { label: 'Add a 3D shot here', why: 'A small scene with a camera and stand-ins, to work a shot out before it is filmed or generated', run: () => addScene({ time }) } : null,
     ...(t.kind === 'video' ? getState().templates.slice(0, 8).map((tp) => ({ label: `Add the template "${tp.name}" here`, run: () => insertTemplate({ template: tp.id, time, track: t.id }) })) : []),
     'sep',
     { label: 'Close this gap', disabled: !gap, why: gap ? 'Moves everything after the gap earlier, on every track' : 'Only where no track has a clip, and something comes after', run: () => cutTime([{ start: from, end: to }], 'Closed a gap') },

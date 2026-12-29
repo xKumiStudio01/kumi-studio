@@ -6,7 +6,8 @@ import { noteWaiting } from '../../../shared/project'
 import { placement } from '../../../shared/motion'
 import { propAt, shapeAt, textAt as textNow, transformAt } from '../../../shared/keys'
 import { shapeBounds } from '../shapes'
-import { withLinks, withMask, withMaskAt, withPlace } from '../ops'
+import { withCameraAt, withLinks, withMask, withMaskAt, withPlace, withSubjectAt } from '../ops'
+import { cameraPose, groundUnder, projectPoint, sceneAt, subjectName, subjectTop, subjectUnder } from '../../../shared/scene'
 import { maskAt, maskPointToBase } from '../../../shared/keys'
 import { cleanPoints, maskOutline, MAX_MASK_POINTS, simplifyPath } from '../../../shared/mask'
 import { commit, getState, noAi, setLive, setState, usePlayhead, useStore } from '../store'
@@ -58,6 +59,7 @@ export function Viewer() {
   const maskEdit = useStore((s) => s.maskEdit)
   const maskDraw = useStore((s) => s.maskDraw)
   const maskPen = useStore((s) => s.maskPen)
+  const sceneSubject = useStore((s) => s.sceneSubject)
   const useLight = useStore((s) => s.useProxies) // the preview shows the lighter copies of heavy files (not the originals)
   const [draft, setDraft] = useState<[number, number][]>([]) // the corners placed so far while drawing a mask
   const draftRef = useRef(draft)
@@ -85,6 +87,10 @@ export function Viewer() {
   const noteBox = useRef<HTMLInputElement>(null)
   const [guide, setGuide] = useState<{ v: boolean; h: boolean }>({ v: false, h: false })
   const [overText, setOverText] = useState(false)
+  // the 3D shot the mouse wheel moves the camera of (kept where the wheel's listener can read it), and its one undo step
+  const shotRef = useRef<{ id: string; dist: number; time: number } | null>(null)
+  const wheelFrom = useRef<typeof project | null>(null)
+  const wheelTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     engine.attach(canvasRef.current)
@@ -123,6 +129,25 @@ export function Viewer() {
     // Ctrl + wheel zooms where the mouse is. Once zoomed, the wheel alone moves the view (Shift: sideways).
     const onWheel = (e: WheelEvent) => {
       const st = getState()
+      // a 3D shot is selected and the mouse is over its picture: the wheel brings the camera closer or further
+      // away (while the view is fitted; zoomed in, the wheel moves the view as always)
+      const shotNow = shotRef.current
+      const cv = canvasRef.current?.getBoundingClientRect()
+      if (!st.noteMode && !e.ctrlKey && !st.programView && shotNow && cv && e.clientX >= cv.left && e.clientX <= cv.right && e.clientY >= cv.top && e.clientY <= cv.bottom) {
+        e.preventDefault()
+        if (!wheelFrom.current) wheelFrom.current = st.project
+        const dist = Math.round(shotNow.dist * Math.exp(Math.max(-0.4, Math.min(0.4, e.deltaY * 0.0015))) * 100) / 100
+        shotNow.dist = dist
+        setLive(withCameraAt(st.project, shotNow.id, { dist }, shotNow.time))
+        // (one undo step for the whole turn of the wheel: taken a moment after it stops)
+        window.clearTimeout(wheelTimer.current)
+        wheelTimer.current = window.setTimeout(() => {
+          const from = wheelFrom.current
+          wheelFrom.current = null
+          if (from && getState().project !== from) commit(getState().project, from)
+        }, 350)
+        return
+      }
       if (st.noteMode || (!e.ctrlKey && !st.programView)) return
       e.preventDefault()
       const { width, height } = st.project.settings
@@ -248,6 +273,81 @@ export function Viewer() {
   useEffect(() => {
     if (moveClip && !selection.includes(moveClip)) setState({ moveClip: null })
   }, [moveClip, selection])
+
+  // ---- a 3D shot (shared/scene.ts): the SELECTED one under the playhead is worked on in the picture. Drag = the
+  // camera goes around, Shift + drag = what it looks at moves, the wheel = closer or further; drag a subject = it
+  // moves over the ground (Alt: it turns, Shift: it is lifted). All of it is what the Clip tab's sliders do. ----
+  const shotsHere = [...videoTracks]
+    .reverse()
+    .filter((t) => !t.hidden && !t.locked)
+    .map((t) => project.clips.find((c) => c.trackId === t.id && c.kind === 'scene' && !!c.scene && !c.off && time >= c.start && time < clipEnd(c)))
+    .filter((c): c is Clip => !!c)
+  const shot = noteMode || maskEdit || maskDraw ? undefined : shotsHere.find((c) => selection.includes(c.id))
+  const shotScene = shot ? sceneAt(shot, time) : null
+  const shotPose = shot && shotScene ? cameraPose(shotScene.camera, W / H, time - shot.start) : null
+  // (the names over the picture: where the top of each subject is, as the camera sees it)
+  const shotNames =
+    shot && shotScene && shotPose
+      ? shotScene.subjects
+          .filter((s) => !s.hidden)
+          .map((s) => ({ s, at: projectPoint(shotPose, subjectTop(s)) }))
+          .filter((x): x is { s: (typeof shotScene.subjects)[number]; at: { u: number; v: number; depth: number } } => !!x.at && x.at.u > -0.05 && x.at.u < 1.05 && x.at.v > -0.05 && x.at.v < 1.05)
+      : []
+  shotRef.current = shot && shotScene ? { id: shot.id, dist: shotScene.camera.dist, time } : null
+  useEffect(() => {
+    if (sceneSubject && !shotsHere.some((c) => selection.includes(c.id) && c.scene!.subjects.some((s) => s.id === sceneSubject))) setState({ sceneSubject: null })
+  }, [sceneSubject, selection, shotsHere.map((c) => c.id).join()])
+  function onSceneDown(e: React.MouseEvent): boolean {
+    if (!shot || !shotScene || !shotPose) return false
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const u0 = (e.clientX - r.left) / r.width
+    const v0 = (e.clientY - r.top) / r.height
+    if (textAt(u0, v0)) return false // (a title lying over the shot is still clicked as a title)
+    engine.pause()
+    const hit = subjectUnder(shotScene, shotPose, u0, v0)
+    const before = getState().project
+    const at = time
+    const x0 = e.clientX
+    const y0 = e.clientY
+    const cam = shotScene.camera
+    let moved = false
+    if (hit && hit.id !== sceneSubject) setState({ sceneSubject: hit.id, sideTab: 'clip' })
+    const r2 = (v: number) => Math.round(v * 100) / 100
+    // where on the level the subject stands on the mouse took hold of it, and how far a pixel is up there
+    const grab = hit ? groundUnder(shotPose, u0, v0, hit.y) : null
+    const depth = hit ? projectPoint(shotPose, [hit.x, hit.y, hit.z])?.depth || cam.dist : cam.dist
+    const perPixel = (depth * 2 * shotPose.tanH) / r.width
+    const mm = (ev: MouseEvent) => {
+      const dx = ev.clientX - x0
+      const dy = ev.clientY - y0
+      if (!moved && Math.hypot(dx, dy) < 3) return
+      moved = true
+      if (hit) {
+        if (ev.altKey) return setLive(withSubjectAt(before, shot.id, hit.id, { turn: Math.round(hit.turn + dx * 0.5) }, at))
+        if (ev.shiftKey) return setLive(withSubjectAt(before, shot.id, hit.id, { y: r2(Math.max(0, hit.y - dy * perPixel)) }, at))
+        const g = groundUnder(shotPose, (ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height, hit.y)
+        // (a point of the picture above the horizon has no ground under it: the subject stays where it last was)
+        if (!g || !grab || Math.hypot(g[0] - shotPose.pos[0], g[1] - shotPose.pos[2]) > 400) return
+        return setLive(withSubjectAt(before, shot.id, hit.id, { x: r2(hit.x + g[0] - grab[0]), z: r2(hit.z + g[1] - grab[1]) }, at))
+      }
+      if (ev.shiftKey) {
+        // the scene is taken hold of and pulled: what the camera looks at goes the other way
+        const k = (cam.dist * 2 * shotPose.tanH) / r.width
+        const to = [0, 1, 2].map((i) => r2([cam.x, cam.y, cam.z][i] - shotPose.r[i] * dx * k + shotPose.u[i] * dy * k))
+        return setLive(withCameraAt(before, shot.id, { x: to[0], y: to[1], z: to[2] }, at))
+      }
+      setLive(withCameraAt(before, shot.id, { orbit: Math.round((cam.orbit - dx * 0.4) * 10) / 10, rise: Math.round(Math.max(-20, Math.min(89, cam.rise + dy * 0.3)) * 10) / 10 }, at))
+    }
+    const mu = () => {
+      window.removeEventListener('mousemove', mm)
+      window.removeEventListener('mouseup', mu)
+      if (getState().project !== before) commit(getState().project, before)
+      else if (!moved && !hit && getState().sceneSubject) setState({ sceneSubject: null }) // a click beside everything lets go of the subject
+    }
+    window.addEventListener('mousemove', mm)
+    window.addEventListener('mouseup', mu)
+    return true
+  }
   const pictureAt = (px: number, py: number) => {
     for (const t of [...videoTracks].reverse()) {
       if (t.hidden || t.locked) continue
@@ -537,7 +637,9 @@ export function Viewer() {
     if (selectedText) return selectedText.kind === 'text' ? void window.dispatchEvent(new Event('vedit-edit-text')) : setState({ sideTab: 'clip' })
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const c = pictureAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
-    if (c) setState({ selection: withLinks(project, [c.id]), moveClip: c.id, sideTab: 'clip' })
+    if (c) return setState({ selection: withLinks(project, [c.id]), moveClip: c.id, sideTab: 'clip' })
+    // (a 3D shot fills the picture: a double-click on it selects it, and from then on a drag moves its camera)
+    if (shotsHere.length && !shot) setState({ selection: [shotsHere[0].id], sideTab: 'clip' })
   }
 
   function onDrawDown(e: React.MouseEvent) {
@@ -607,7 +709,7 @@ export function Viewer() {
     if (e.button !== 0) return
     e.preventDefault()
     if (noteMode) onDrawDown(e)
-    else if (!onMaskDrawDown(e) && !onMaskDown(e) && !onPictureDown(e)) onTextDown(e)
+    else if (!onMaskDrawDown(e) && !onMaskDown(e) && !onSceneDown(e) && !onPictureDown(e)) onTextDown(e)
   }
   function onOverlayMove(e: React.MouseEvent) {
     if (noteMode || (!textsHere.length && !mvBounds)) return overText && setOverText(false)
@@ -684,7 +786,8 @@ export function Viewer() {
         {vbox && (
           <div
             data-moving={moving ? '1' : undefined}
-            className={`viewer-overlay ${noteMode ? 'drawing' : ''} ${overText && !noteMode ? 'over-text' : ''}`}
+            data-shot={shot ? shot.id : undefined}
+            className={`viewer-overlay ${noteMode ? 'drawing' : ''} ${overText && !noteMode ? 'over-text' : ''} ${shot && !noteMode ? 'on-shot' : ''}`}
             style={{ left: vbox.x, top: vbox.y, width: vbox.w, height: vbox.h }}
             onMouseDown={onOverlayDown}
             onMouseMove={onOverlayMove}
@@ -727,6 +830,12 @@ export function Viewer() {
                   ))}
                 </>
               )}
+              {!noteMode && !playing &&
+                shotNames.map(({ s, at }) => (
+                  <text key={s.id} className={`scene-name ${s.id === sceneSubject ? 'on' : ''}`} x={pct(at.u)} y={pct(at.v)} dy={-6} textAnchor="middle">
+                    {subjectName(s, shotScene!.subjects)}
+                  </text>
+                ))}
               {!noteMode && !playing && selBounds && (
                 <>
                   {guide.v && <line className="guide" x1="50%" y1="0" x2="50%" y2="100%" />}

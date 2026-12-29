@@ -57,6 +57,7 @@ export function templateSummary(t: Template): string {
   say(count('text'), 'title', 'titles')
   say(count('shape'), 'shape', 'shapes')
   say(count('adjust'), 'adjustment layer', 'adjustment layers')
+  say(count('scene'), '3D shot', '3D shots')
   say(count('file'), 'clip', 'clips')
   say(t.clips.filter(sound).length, 'sound', 'sounds')
   return `${parts.join(', ')} · ${t.length.toFixed(1)} s`

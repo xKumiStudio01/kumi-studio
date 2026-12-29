@@ -69,9 +69,12 @@ import { BLEND_MODES, BlendMode, findBlend } from '../../shared/blend'
 import { cleanPoints, ClipMask, limitsEffects, MASK_LIMITS } from '../../shared/mask'
 import { clipBlends, clipWindow, fillScale, NEUTRAL_TRANSFORM, sizeFacts } from '../../shared/motion'
 import { findPreset, MOTION_PRESETS, motionFrame, motionMoving } from './motion-text'
-import { isMaskKeyProp, MASK_KEY_FIELD, MASK_KEY_PROPS, baseValue, hasPictureKeys, KEY_PROPS, keyNear, lastKeyTime, propAt, shapeAt, textAt, transformAt, withKey, withoutKey } from '../../shared/keys'
+import { isMaskKeyProp, MASK_KEY_FIELD, MASK_KEY_PROPS, baseValue, hasPictureKeys, KEY_PROPS, keyPropsOf, isKeyProp, keyNear, lastKeyTime, propAt, shapeAt, textAt, transformAt, withKey, withoutKey } from '../../shared/keys'
 import { findShapePreset, SHAPE_PRESETS, shapeFrame, shapeFrom } from './shapes'
+import { sceneFrame } from './scene3d'
+import { camProp, CAM_FIELDS, cameraPose, cameraWords, cleanCamera, cleanScene, cleanSubject, colorName, DEFAULT_CAMERA, DEFAULT_SCENE, findAngle, fitCamera, cleanParts, MAX_PARTS, partsOf as sceneParts, subjectSize, SHOT_ANGLES, isSceneKeyProp, MAX_SUBJECTS, newSubjectId, projectPoint, SCENE_COLORS, sceneAt, sceneKeyOf, sceneKeyRange, sceneMoves, SUB_FIELDS, SUBJECT_KINDS, subjectMiddle, subjectName, type CamField, type SceneCamera, type SceneProps, type SceneSubject, type SubField } from '../../shared/scene'
 import { drawTextClip } from './text'
+import { addSceneClip, withScene, withCameraAt, withSubjectAt, withoutSubject, withoutCameraMove } from './ops'
 import { templateOf, withTemplate, withKeyMoved, withKeyTimeMoved, withSequenceFromClips, withBlend, withMask, addTextClip, cutRanges, deleteClips, editPoints, insertFreeze, withAnim, withFades, withFreezeLength, withSpeed, withTransform, moveClips, placeMedia, splitAt, trimClip, withClipColor, withLinks, withText, linkGroup, setFollowLinks, withLink, withoutLinks, withKeys, addShapeClip, withShape, placePiece, rippleTrim, rollEdit, slipClip, slideClip, withMarker, withoutMarker, copyOf, pasteClips, ClipboardData, withClipsOff, withClipName, addTrack, removeTrack, withFx, addAdjustClip, withAdjustAmount } from './ops'
 import { captionBand, renderCaptionStrip, renderTextPng } from './text'
 import type { AgentState } from '../../preload/index'
@@ -81,6 +84,7 @@ import { forgetLuts } from './lut'
 import { forgetFailedStable, stableCopy, stableJob } from './stable'
 import { forgetFailedReverse, reversedCopy, reverseJob } from './reverse'
 import { canReverse, fileIn } from '../../shared/reverse'
+import { cutTimesFor, findCuts, sceneLevel, SceneLevel, SCENE_GAP } from '../../shared/scenes'
 import { withReverse } from './ops'
 import { STABILIZE_CHOICES } from '../../shared/stabilize'
 import { activeLuts, cleanWheels, ClipLut, ClipWheels, colorControlsInUse, ColorWheel, lutsOf, slidersNeutral, WHEEL_RANGES, WheelRange, withLutList } from '../../shared/project'
@@ -543,6 +547,74 @@ export function razorAt(a: { id: string; time: number }): { clips: number } {
   if (next.clips.length === p.clips.length) return { clips: 0 }
   commit(next)
   return { clips: next.clips.length - p.clips.length }
+}
+// "Cut at scene changes": find the cuts INSIDE a video clip (a film that came as one file, or was generated
+// whole) and cut the clip there, its own sound with it, so every shot is a clip of its own. Nothing moves
+// and what plays stays the same. The given clips, else the selected ones; one undo step for all of them.
+// sensitivity: low | medium (default) | high (shared/scenes.ts says what each finds).
+export async function cutAtScenes(a: { id?: string; ids?: string[]; sensitivity?: SceneLevel | string; gap?: number } = {}): Promise<{ clips: number; pieces: number; cuts: number[]; text: string }> {
+  const level = sceneLevel(a.sensitivity)
+  const gap = Number.isFinite(Number(a.gap)) && Number(a.gap) > 0 ? Math.min(10, Number(a.gap)) : SCENE_GAP
+  const start = getState()
+  const asked = a.ids?.length ? a.ids : a.id ? [a.id] : start.selection
+  if (!asked.length) throw new Error('Select the clip to cut first (a video clip that holds several shots).')
+  const videoTrack = (p: Project, c: Clip) => p.tracks.find((t) => t.id === c.trackId)?.kind === 'video'
+  const fits = (p: Project, c: Clip) => {
+    const m = p.media.find((x) => x.id === c.mediaId)
+    return !isDrawn(c) && videoTrack(p, c) && m?.kind === 'video' && !m.sequenceId && !c.freeze
+  }
+  const group = new Set(withLinks(start.project, asked))
+  const wanted = start.project.clips.filter((c) => group.has(c.id) && fits(start.project, c))
+  if (!wanted.length) throw new Error('That is not a video clip from a file. Scene changes are looked for in the picture of a video file (not in a picture, a title, a 3D shot, a freeze frame or a sequence).')
+  const backwards = wanted.filter((c) => c.reverse)
+  const todo = wanted.filter((c) => !c.reverse)
+  if (!todo.length) throw new Error('A clip that plays backwards is not cut this way. Switch "Play backwards" off, cut it, and switch it on again for the pieces.')
+  const nameOf = (p: Project, c: Clip) => c.name || p.media.find((x) => x.id === c.mediaId)?.name || 'the clip'
+  status(`Looking for the cuts in ${todo.length === 1 ? `"${nameOf(start.project, todo[0])}"` : `${todo.length} clips`}…`)
+  const found = new Map<string, number[]>() // clip id -> the cuts in its file, seconds into the file
+  try {
+    for (const c of todo) {
+      const m = start.project.media.find((x) => x.id === c.mediaId)!
+      const frames = await window.api.sceneChanges(m.path, c.in, sourceOffset(c, c.duration))
+      found.set(c.id, findCuts(frames as [number, number][], level, gap))
+    }
+  } catch (e) {
+    status('')
+    throw e
+  }
+  // (the looking took a moment: cut the clips as they are NOW, and leave alone what was changed or removed meanwhile)
+  let p = getState().project
+  const fps = p.settings.fps
+  const cuts: number[] = []
+  let clips = 0
+  for (const before of todo) {
+    const c = p.clips.find((x) => x.id === before.id)
+    if (!c || c.mediaId !== before.mediaId || c.reverse || !fits(p, c)) continue
+    const times = cutTimesFor(c, found.get(before.id) || [], fps)
+    if (!times.length) continue
+    // (from the last cut to the first: the clip keeps its id for the piece that is still to be cut)
+    for (const t of times.slice().reverse()) p = splitAt(p, t, [c.id])
+    cuts.push(...times)
+    clips++
+  }
+  cuts.sort((x, y) => x - y)
+  const also = backwards.length ? ` ${backwards.length === 1 ? 'One clip plays' : `${backwards.length} clips play`} backwards and ${backwards.length === 1 ? 'was' : 'were'} left alone.` : ''
+  if (!cuts.length) {
+    const text = `No cut found in ${todo.length === 1 ? `"${nameOf(start.project, todo[0])}"` : `these ${todo.length} clips`}: ${todo.length === 1 ? 'it looks like one shot' : 'each looks like one shot'}. Nothing was changed.${level !== 'high' ? ' (A dissolve between two shots is not found; an AI or a command can look harder: sensitivity "high".)' : ''}${also}`
+    status(text)
+    return { clips: 0, pieces: 0, cuts: [], text }
+  }
+  commit(p)
+  const pieces = cuts.length + clips
+  const sec = (t: number) => `${t.toFixed(2)} s`
+  const at = cuts.length <= 12 ? cuts.map(sec).join(', ') : `${cuts.slice(0, 12).map(sec).join(', ')} and ${cuts.length - 12} more`
+  const text = `${clips === 1 ? `"${nameOf(start.project, todo.find((c) => found.get(c.id)?.length) || todo[0])}" is` : `${clips} clips are`} now ${pieces} pieces, one for each shot, cut at ${at}. Nothing moved; one undo puts ${clips === 1 ? 'it' : 'them'} back together.${also}`
+  status(text)
+  return { clips, pieces, cuts: cuts.map((t) => Math.round(t * 10000) / 10000), text }
+}
+// (the right-click item: the same, with what went wrong said in the status line)
+export function cutScenes(): void {
+  cutAtScenes({}).catch((e) => status(String(e?.message || e)))
 }
 export function setTool(tool: Tool): Tool {
   if (!TOOLS.some((t) => t.id === tool)) throw new Error(`No tool called "${tool}". There are: ${TOOLS.map((t) => t.id).join(', ')}`)
@@ -1086,15 +1158,15 @@ export function moveKeyframe(a: { id?: string; prop?: KeyProp; from: number; to:
   const c = p.clips.find((x) => x.id === id)
   if (!c) throw new Error('moveKeyframe needs the id of a clip (or a selected clip).')
   if (!Number.isFinite(Number(a.from)) || !Number.isFinite(Number(a.to))) throw new Error('moveKeyframe needs "from" and "to": timeline seconds.')
-  if (a.prop !== undefined && !KEY_PROPS.includes(a.prop)) throw new Error(`"${a.prop}" is not something that can have keyframes.`)
+  if (a.prop !== undefined && !isKeyProp(a.prop)) throw new Error(`"${a.prop}" is not something that can have keyframes.`)
   const from = Number(a.from) - c.start
   const to = Math.max(0, Math.min(c.duration, snapTime(Number(a.to)) - c.start))
-  const have = (a.prop ? [a.prop] : KEY_PROPS).filter((q) => keyNear(c.keys?.[q], from))
+  const have = (a.prop ? [a.prop] : keyPropsOf(c)).filter((q) => keyNear(c.keys?.[q], from))
   if (!have.length) throw new Error(`That clip has no keyframe at ${Number(a.from).toFixed(2)}s${a.prop ? ` for "${a.prop}"` : ''}. getKeyframes lists where they are.`)
   let next = p
   if (a.prop) {
     const old = keyNear(c.keys![a.prop], from)!
-    const [lo, hi] = KEY_RANGE[a.prop]
+    const [lo, hi] = keyRange(a.prop)
     next = withKeyMoved(p, c.id, a.prop, old.t, { t: Math.round(to * 1000) / 1000, v: a.value === undefined ? old.v : Math.round(clampTo(Number(a.value), lo, hi, old.v) * 10000) / 10000 })
   } else next = withKeyTimeMoved(p, c.id, from, to)
   commit(next)
@@ -1119,7 +1191,7 @@ export function setMaskOverTime(a: { id?: string; ids?: string[]; poses: { time:
     const given = a.poses.filter((q) => q[field] !== undefined)
     if (given.some((q) => !Number.isFinite(Number(q[field])))) throw new Error(`setMaskOverTime: "${field}" must be a number.`)
     if (!given.length && !a.replace) continue
-    const [lo, hi] = KEY_RANGE[prop]
+    const [lo, hi] = keyRange(prop)
     p = withKeys(p, ids, prop, (c, keys) => {
       let out: Key[] = a.replace ? [] : keys
       for (const q of given) {
@@ -2469,10 +2541,21 @@ export function setTransition(a: { ids?: string[]; at?: number; kind?: string; d
 // ---- keyframes ----
 const EASE_IDS: Ease[] = ['linear', 'in', 'out', 'inout', 'hold', 'in3', 'out3', 'inout3']
 export const KEY_RANGE: Record<KeyProp, [number, number]> = { x: [-2, 3], y: [-2, 3], scale: [0, 20], opacity: [0, 1], volume: [0, 4], rotation: [-36000, 36000], w: [0, 4], h: [0, 4], maskX: [-0.5, 1.5], maskY: [-0.5, 1.5], maskW: [0.01, 3], maskH: [0.01, 3], maskTurn: [-3600, 3600], maskSoft: [0, 30], speed: [0.1, 16] }
+// (a 3D shot's dotted names have their limits in shared/scene.ts)
+export const keyRange = (prop: KeyProp): [number, number] => (isSceneKeyProp(prop) ? sceneKeyRange(prop) : KEY_RANGE[prop])
 // the clips a keyframe command is about: picture properties go on video-track clips, volume on audio clips
 function keyTargets(prop: KeyProp, ids?: string[]): string[] {
   const s = getState()
   const p = s.project
+  if (isSceneKeyProp(prop)) {
+    // a 3D shot's camera ("cam.orbit") or one of its subjects ("s1.x")
+    const want = targetClips(ids)
+    const shots = p.clips.filter((c) => want.includes(c.id) && c.kind === 'scene' && c.scene)
+    if (!shots.length) throw new Error(`"${prop}" is a setting of a 3D shot: pass the id of one, or select one first.`)
+    const out = shots.filter((c) => sceneKeyOf(c.scene, prop)).map((c) => c.id)
+    if (!out.length) throw new Error(`That 3D shot has nothing called "${prop}". The camera's are ${CAM_FIELDS.map((f) => `cam.${f}`).join(', ')}; a subject's are <its id>.x, .y, .z, .turn, .size (getScene lists the ids).`)
+    return out
+  }
   if (!KEY_PROPS.includes(prop)) throw new Error(`"${prop}" cannot be animated. These can: x, y, scale, opacity, rotation (pictures, titles, shapes), w, h (shapes), volume (sound), and for a clip's mask: maskX, maskY, maskW, maskH, maskTurn, maskSoft; and speed (video and sound clips).`)
   const audio = new Set(p.tracks.filter((t) => t.kind === 'audio').map((t) => t.id))
   const want = targetClips(ids)
@@ -2480,8 +2563,12 @@ function keyTargets(prop: KeyProp, ids?: string[]): string[] {
   const maskOnly = isMaskKeyProp(prop)
   // (speed: clips that play a file, picture or sound; its own sound always follows a clip, see withKeys)
   const plays = (c: Clip) => !isDrawn(c) && !c.freeze && p.media.find((m) => m.id === c.mediaId)?.kind !== 'image'
+  // (a 3D shot fills the frame and is moved through its camera: of the plain settings only its mask's can be animated)
+  const plain = (c: Clip) => c.kind !== 'scene' || maskOnly
+  if (prop !== 'speed' && prop !== 'volume' && !maskOnly && p.clips.some((c) => want.includes(c.id) && c.kind === 'scene') && !p.clips.some((c) => want.includes(c.id) && c.kind !== 'scene' && !audio.has(c.trackId)))
+    throw new Error(`A 3D shot is not moved by "${prop}": it fills the picture, and what moves is its camera (cam.orbit, cam.rise, cam.dist, cam.pan, cam.tilt, cam.roll, cam.lens, cam.x, cam.y, cam.z) and what is in it (<subject id>.x, .y, .z, .turn, .size). getScene lists them.`)
   const out = p.clips
-    .filter((c) => want.includes(c.id) && (prop === 'speed' ? plays(c) : prop === 'volume' ? audio.has(c.trackId) : !audio.has(c.trackId) && (!shapeOnly || c.kind === 'shape') && (!maskOnly || !!c.mask)))
+    .filter((c) => want.includes(c.id) && (prop === 'speed' ? plays(c) : prop === 'volume' ? audio.has(c.trackId) : !audio.has(c.trackId) && plain(c) && (!shapeOnly || c.kind === 'shape') && (!maskOnly || !!c.mask)))
     .map((c) => c.id)
   if (!out.length)
     throw new Error(
@@ -2509,7 +2596,7 @@ export function setKeyframe(a: { id?: string; ids?: string[]; prop: KeyProp; tim
   const ids = new Set(keyTargets(a.prop, a.ids?.length ? a.ids : a.id ? [a.id] : undefined))
   const time = snapTime(a.time ?? getPlayhead().time)
   if (a.ease !== undefined && !EASE_IDS.includes(a.ease)) throw new Error(`Unknown ease "${a.ease}". Use: ${EASE_IDS.join(', ')}`)
-  const [lo, hi] = KEY_RANGE[a.prop]
+  const [lo, hi] = keyRange(a.prop)
   let shown = 0
   const next = withKeys(getState().project, ids, a.prop, (c, keys) => {
     const v = clampTo(a.value ?? propAt(c, a.prop, time), lo, hi, baseValue(c, a.prop))
@@ -2534,7 +2621,8 @@ export function clearKeyframes(a: { id?: string; ids?: string[]; prop?: KeyProp 
   const s = getState()
   const want = new Set(targetClips(a.ids?.length ? a.ids : a.id ? [a.id] : undefined))
   let p = s.project
-  for (const prop of a.prop ? [a.prop] : KEY_PROPS) p = withKeys(p, want, prop, () => undefined)
+  const every = [...new Set(s.project.clips.filter((c) => want.has(c.id)).flatMap((c) => keyPropsOf(c)))]
+  for (const prop of a.prop ? [a.prop] : every) p = withKeys(p, want, prop, () => undefined)
   if (p === s.project) return { clips: 0 }
   commit(p)
   return { clips: want.size }
@@ -2544,7 +2632,7 @@ export function clearKeyframes(a: { id?: string; ids?: string[]; prop?: KeyProp 
 export function animate(a: { id?: string; ids?: string[]; prop: KeyProp; from: number; to: number; start?: number; end?: number; ease?: Ease }): { clips: number } {
   const ids = new Set(keyTargets(a.prop, a.ids?.length ? a.ids : a.id ? [a.id] : undefined))
   if (a.ease !== undefined && !EASE_IDS.includes(a.ease)) throw new Error(`Unknown ease "${a.ease}". Use: ${EASE_IDS.join(', ')}`)
-  const [lo, hi] = KEY_RANGE[a.prop]
+  const [lo, hi] = keyRange(a.prop)
   commit(
     withKeys(getState().project, ids, a.prop, (c) => {
       const t0 = snapTime(a.start ?? c.start) - c.start
@@ -2561,7 +2649,7 @@ export function getKeyframes(a: { id: string }): Record<string, { time: number; 
   const c = getState().project.clips.find((x) => x.id === a.id)
   if (!c) throw new Error(`No clip ${a.id}.`)
   const out: Record<string, { time: number; value: number; ease: Ease }[]> = {}
-  for (const prop of KEY_PROPS) if (c.keys?.[prop]?.length) out[prop] = c.keys[prop]!.map((k) => ({ time: Math.round((c.start + k.t) * 1000) / 1000, value: k.v, ease: k.ease || 'linear' }))
+  for (const prop of keyPropsOf(c)) if (c.keys?.[prop]?.length) out[prop] = c.keys[prop]!.map((k) => ({ time: Math.round((c.start + k.t) * 1000) / 1000, value: k.v, ease: k.ease || 'linear' }))
   return out
 }
 // Change how the move leaves the keyframe at `time` (default: the playhead).
@@ -2807,6 +2895,306 @@ export function setShape(a: { id?: string; ids?: string[]; square?: boolean } & 
   commit(next)
   return ids.size
 }
+
+// ================= 3D shots (shared/scene.ts) =================
+// A 3D shot is a clip the editor draws from a small scene: a camera and stand-ins made of blocks,
+// each in one colour. It is for working a shot out before any footage exists; its export is the
+// reference clip a video model is given. Camera and subjects move by ordinary keyframes, under the
+// names "cam.orbit", "cam.lens" ... and "<subject id>.x", ".z", ".turn" ...
+// the shots a command is about: the ids given, else the selected ones, else the one under the playhead, else the only one
+function sceneTargets(a?: { id?: string; ids?: string[] }): Clip[] {
+  const s = getState()
+  const shots = s.project.clips.filter((c) => c.kind === 'scene' && c.scene)
+  const asked = a?.ids?.length ? a.ids : a?.id ? [a.id] : null
+  if (asked) {
+    const got = shots.filter((c) => asked.includes(c.id))
+    if (!got.length) throw new Error(`No 3D shot with the id ${asked.join(', ')}. get_timeline lists the clips; a 3D shot is marked "3D shot".`)
+    return got
+  }
+  const chosen = shots.filter((c) => s.selection.includes(c.id))
+  if (chosen.length) return chosen
+  const t = getPlayhead().time
+  const order = new Map(s.project.tracks.map((tr, i) => [tr.id, i]))
+  const under = shots.filter((c) => t >= c.start && t < clipEnd(c)).sort((x, y) => (order.get(y.trackId) ?? 0) - (order.get(x.trackId) ?? 0))
+  if (under.length) return [under[0]]
+  if (shots.length === 1) return shots
+  throw new Error(shots.length ? 'Which 3D shot? Pass its id, select it, or put the playhead on it.' : 'There is no 3D shot yet: addScene makes one.')
+}
+// a subject by its id, by its name, or (when only one fits) by its colour or what it is: "s2", "Rider", "red", "vehicle"
+function findSubject(sc: SceneProps, ref: unknown): SceneSubject {
+  const want = String(ref ?? '').trim().toLowerCase()
+  if (!want) throw new Error('Which subject? Pass subject: its id ("s1"), its name, or its colour. getScene lists them.')
+  const by = (test: (s: SceneSubject) => boolean) => sc.subjects.filter(test)
+  const exact = by((s) => s.id.toLowerCase() === want)[0] || by((s) => (s.name || '').toLowerCase() === want)[0] || by((s) => subjectName(s, sc.subjects).toLowerCase() === want)[0]
+  if (exact) return exact
+  const loose = [by((s) => colorName(s.color) === want), by((s) => s.kind === want), by((s) => `${colorName(s.color)} ${s.kind}` === want), by((s) => (s.name || '').toLowerCase().includes(want))].find((l) => l.length === 1)
+  if (loose) return loose[0]
+  throw new Error(`No subject "${ref}" in that shot (or more than one fits). There ${sc.subjects.length === 1 ? 'is' : 'are'}: ${sc.subjects.map((s) => `${s.id} (${subjectName(s, sc.subjects)}, ${colorName(s.color)})`).join(', ') || 'none'}.`)
+}
+const aOrAn = (word: string) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`
+const kindWords = (s: SceneSubject) => (s.kind === 'custom' ? `object of ${sceneParts(s).length} part${sceneParts(s).length === 1 ? '' : 's'}` : s.kind)
+const subjectWords = (s: SceneSubject, list: SceneSubject[]) => `${subjectName(s, list)} (${s.id}, ${aOrAn(colorName(s.color))} ${kindWords(s)})`
+// (parts that were handed over but cannot be used are said, not passed over in silence)
+function checkParts(parts: unknown): void {
+  if (parts === undefined) return
+  if (!Array.isArray(parts) || !parts.length) throw new Error('parts is a list: [{shape: "box" | "ball" | "cyl" | "cone", at: [x, y, z], size: [wide, high, deep], turn?: [x, y, z], tone?, color?}, ...].')
+  if (parts.length > MAX_PARTS) throw new Error(`An object holds at most ${MAX_PARTS} parts (this one has ${parts.length}). Make it two objects.`)
+  const good = cleanParts(parts).length
+  if (good < parts.length) throw new Error(`${parts.length - good} of the ${parts.length} parts cannot be used. Each needs a shape (box, ball, cyl, cone) and a size: [wide, high, deep] in metres.`)
+}
+
+// What can stand in a 3D shot, and the colours that have names.
+export function listSceneKinds(): { subjects: { kind: string; name: string; what: string }[]; colors: { name: string; hex: string }[]; angles: { angle: string; what: string }[]; camera: string[]; subject: string[] } {
+  return { subjects: SUBJECT_KINDS.map((k) => ({ kind: k.id, name: k.name, what: k.what })), colors: SCENE_COLORS, angles: SHOT_ANGLES.map((x) => ({ angle: x.id, what: x.what })), camera: CAM_FIELDS.map((f) => `cam.${f}`), subject: SUB_FIELDS.map((f) => `<id>.${f}`) }
+}
+// Add a 3D shot at `time` (default: the playhead), `duration` seconds long (default 5). Without `subjects` it
+// starts with one person in the middle; empty: true starts with nothing but the ground.
+export function addScene(
+  a: { time?: number; duration?: number; track?: string; name?: string; camera?: Partial<SceneCamera>; subjects?: Partial<SceneSubject>[]; empty?: boolean; ground?: string; sky?: string; grid?: boolean; shade?: number; sunTurn?: number; sunRise?: number; grey?: boolean } = {}
+): { id: string; subjects: { id: string; name: string }[]; text: string } {
+  const s = getState()
+  const base: SceneProps = { ...DEFAULT_SCENE, subjects: a.empty || a.subjects ? [] : [{ id: 's1', kind: 'person', color: SCENE_COLORS[0].hex, x: 0, y: 0, z: 0, turn: 0, size: 1 }] }
+  const scene = cleanScene(a, base)
+  const { project, id } = addSceneClip(s.project, a.time ?? getPlayhead().time, a.duration ?? 5, scene, a.track)
+  commit(project)
+  setState({ selection: [id], sideTab: 'clip', sceneSubject: null })
+  const text = `Added a 3D shot${scene.name ? ` "${scene.name}"` : ''} with ${scene.subjects.length ? scene.subjects.map((x) => subjectWords(x, scene.subjects)).join(', ') : 'nothing in it yet'}. The camera looks ${cameraWords(scene.camera)}.`
+  status(text)
+  return { id, subjects: scene.subjects.map((x) => ({ id: x.id, name: subjectName(x, scene.subjects) })), text }
+}
+// Change a shot's look: name, ground and sky colour, grid (the metre lines), shade (0 = flat colours, 1 = sun and shadows),
+// sunTurn / sunRise (where the sun stands, degrees), grey (a grey box: greys, lit, no outlines; see SceneProps.grey).
+export function setScene(a: { id?: string; ids?: string[]; name?: string; ground?: string; sky?: string; grid?: boolean; shade?: number; sunTurn?: number; sunRise?: number; grey?: boolean; live?: boolean }): { clips: number } {
+  const ids = new Set(sceneTargets(a).map((c) => c.id))
+  const { id: _i, ids: _d, live, ...patch } = a
+  void _i
+  void _d
+  const next = withScene(getState().project, ids, (sc) => cleanScene({ ...patch, camera: undefined, subjects: undefined }, sc))
+  if (live) setLive(next)
+  else commit(next)
+  return { clips: ids.size }
+}
+// the camera settings a command names, in the words people use for them
+function cameraPatch(a: Record<string, unknown>, now: SceneCamera): Partial<SceneCamera> {
+  const clean = cleanCamera(a, now)
+  const also: Partial<Record<CamField, string[]>> = { dist: ['distance'], rise: ['height', 'elevation'], lens: ['mm', 'focal'] }
+  const out: Partial<SceneCamera> = {}
+  for (const f of CAM_FIELDS) if (a[f] !== undefined || also[f]?.some((k) => a[k] !== undefined)) out[f] = clean[f]
+  return out
+}
+// Move a shot's camera. orbit: degrees around the point it looks at (0 = from the front, 90 = from the right, 180 = from behind);
+// rise (or height): degrees above the horizon; dist (or distance): metres away; pan / tilt: turned on the spot; roll;
+// lens: millimetres (24 wide, 35 normal, 85 close); shake: hand-held wobble in degrees; x, y, z: the point it looks at,
+// or lookAt: a subject, to look at its middle. A setting that is animated gets a keyframe at `time` (default: the
+// playhead); key: true gives every setting named a keyframe there, which is how a camera MOVE is made: one call for
+// where it starts, one for where it ends (or setCameraPath for several moments at once).
+// still: true takes the camera's MOVE away (all its keyframes in the shot) and leaves it as it is at `time`;
+// reset: true does that too, and puts it where a new shot has it.
+export function setCamera(a: { id?: string; ids?: string[]; time?: number; key?: boolean; live?: boolean; lookAt?: string; angle?: string; reset?: boolean; still?: boolean; fit?: boolean | string | string[] } & Partial<SceneCamera> & { distance?: number; height?: number; mm?: number }): { clips: number; time: number; camera: SceneCamera; stopped: number; text: string } {
+  const shots = sceneTargets(a)
+  // (a ready-made angle: "front", "side", "behind", "high", "top", "low"; what is named beside it wins)
+  if (a.angle !== undefined) {
+    const angle = findAngle(a.angle)
+    if (!angle) throw new Error(`No angle called "${a.angle}". There are: ${SHOT_ANGLES.map((x) => x.id).join(', ')}.`)
+    a = { ...angle.camera, ...a }
+  }
+  // (reset: the camera as a new shot has it, standing still; what is named beside it wins)
+  if (a.reset) a = { ...DEFAULT_CAMERA, still: true, ...a }
+  const { width: W, height: H } = getState().project.settings
+  const time = snapTime(a.time ?? getPlayhead().time)
+  let p = getState().project
+  let shown = shots[0].scene!.camera
+  let stopped = 0
+  for (const c0 of shots) {
+    const at = Math.max(c0.start, Math.min(clipEnd(c0), time))
+    // (still: its keyframes go first, so everything named beside it is a plain setting)
+    if (a.still && CAM_FIELDS.some((f) => c0.keys?.[camProp(f)]?.length)) {
+      p = withoutCameraMove(p, c0.id, at)
+      stopped++
+    }
+    const c = p.clips.find((x) => x.id === c0.id)!
+    const now = sceneAt(c, at)
+    const patch = cameraPatch(a as Record<string, unknown>, now.camera)
+    if (a.lookAt !== undefined) {
+      const m = subjectMiddle(findSubject(now, a.lookAt))
+      Object.assign(patch, { x: r3(m[0]), y: r3(m[1]), z: r3(m[2]) })
+    }
+    // fit: true = everything in the shot in the picture; a subject or a list of them = those. The angle and the lens stay.
+    if (a.fit) {
+      const list = a.fit === true || a.fit === 'all' ? now.subjects : (Array.isArray(a.fit) ? a.fit : [a.fit]).map((x) => findSubject(now, x))
+      const fit = fitCamera({ ...now.camera, ...patch }, W / H, list)
+      if (!fit) throw new Error('There is nothing in the shot to fit the picture to.')
+      const named = a as Record<string, unknown>
+      for (const f of ['x', 'y', 'z', 'dist'] as const) if (named[f] === undefined && !(f === 'dist' && named.distance !== undefined)) patch[f] = fit[f]
+      Object.assign(patch, { pan: patch.pan ?? 0, tilt: patch.tilt ?? 0 })
+    }
+    if (!Object.keys(patch).length && !a.still) throw new Error('setCamera needs something to set: orbit, rise, dist, pan, tilt, roll, lens, shake, x, y, z, lookAt (a subject), angle, fit, still or reset.')
+    if (Object.keys(patch).length) p = withCameraAt(p, c.id, patch, at, !!a.key)
+    if (c0 === shots[0]) shown = sceneAt(p.clips.find((x) => x.id === c.id)!, at).camera
+  }
+  if (a.still && !stopped && !a.reset && Object.keys(cameraPatch(a as Record<string, unknown>, shown)).length === 0 && !a.fit && a.lookAt === undefined) {
+    status('The camera of this shot does not move: there was nothing to take away.')
+    return { clips: shots.length, time, camera: shown, stopped: 0, text: 'The camera of this shot does not move: there was nothing to take away.' }
+  }
+  if (a.live) setLive(p)
+  else commit(p)
+  return { clips: shots.length, time, camera: shown, stopped, text: `${stopped ? 'The camera stands still now (its move was taken away). It' : 'The camera'} looks ${cameraWords(shown)}.` }
+}
+// Several moments of one thing at once: the keyframes for each setting the points name.
+function withPath(p: Project, c: Clip, fields: readonly string[], prop: (f: string) => KeyProp, points: Record<string, unknown>[], ease: Ease | undefined, replace: boolean, tidy: (f: string, v: unknown, base: number) => number): Project {
+  const ids = new Set([c.id])
+  for (const f of fields) {
+    const given = points.filter((q) => q[f] !== undefined)
+    if (!given.length && !replace) continue
+    p = withKeys(p, ids, prop(f), (clip, keys) => {
+      let out: Key[] = replace ? [] : keys
+      for (const q of given) {
+        const key: Key = { t: Math.max(0, Math.min(clip.duration, snapTime(Number(q.time)) - clip.start)), v: tidy(f, q[f], baseValue(clip, prop(f))) }
+        if (ease) key.ease = ease
+        out = withKey(out, key)
+      }
+      return out
+    })
+  }
+  return p
+}
+function pathPoints(points: unknown, what: string): Record<string, unknown>[] {
+  if (!Array.isArray(points) || !points.length) throw new Error(`${what} needs points: [{time, ...}, ...], one for each moment you know where it should be.`)
+  if (points.some((q) => !Number.isFinite(Number((q as { time?: unknown })?.time)))) throw new Error('Every point needs a "time" (seconds on the timeline).')
+  return points.map((q) => {
+    const o = { ...(q as Record<string, unknown>) }
+    // (the same words setCamera takes)
+    if (o.dist === undefined && o.distance !== undefined) o.dist = o.distance
+    if (o.rise === undefined && o.height !== undefined && what === 'setCameraPath') o.rise = o.height
+    if (o.lens === undefined && o.mm !== undefined) o.lens = o.mm
+    return o
+  })
+}
+// A camera move through several moments: points [{time, orbit?, rise?, dist?, pan?, tilt?, roll?, lens?, shake?, x?, y?, z?}, ...]
+// (time in timeline seconds). Between them the camera glides; ease says how ("inout" = gently away and gently in).
+// replace: true forgets the keyframes those settings had.
+export function setCameraPath(a: { id?: string; points: Record<string, unknown>[]; ease?: Ease; replace?: boolean }): { points: number; settings: string[]; text: string } {
+  const c = sceneTargets(a)[0]
+  const points = pathPoints(a.points, 'setCameraPath')
+  if (a.ease !== undefined && !EASE_IDS.includes(a.ease)) throw new Error(`Unknown ease "${a.ease}". Use: ${EASE_IDS.join(', ')}`)
+  const next = withPath(getState().project, c, CAM_FIELDS, (f) => `cam.${f}` as KeyProp, points, a.ease, !!a.replace, (f, v, base) => cleanCamera({ [f]: v }, { ...DEFAULT_SCENE.camera, [f]: base })[f as CamField])
+  commit(next)
+  const settings = CAM_FIELDS.filter((f) => points.some((q) => q[f] !== undefined))
+  return { points: points.length, settings, text: `The camera now moves through ${points.length} moment${points.length === 1 ? '' : 's'} (${settings.join(', ') || 'nothing named'}).` }
+}
+// Put something into a shot. kind: person, vehicle, creature, box, ball, tree, wall, building (listSceneKinds). color: "#rrggbb"
+// or a name (red, blue, yellow, green, orange, purple, pink, teal, white, black, grey, brown). x: metres to the right,
+// z: metres towards the camera at orbit 0, y: metres above the ground, turn: degrees (0 = facing the camera at orbit 0),
+// size: 1 = real size.
+export function addSubject(a: { id?: string; ids?: string[]; hidden?: boolean; keep?: boolean } & Partial<Omit<SceneSubject, 'id' | 'hidden' | 'keep'>> = {}): { id: string; subject: string; name: string; text: string } {
+  const c = sceneTargets(a)[0]
+  const sc = c.scene!
+  if (sc.subjects.length >= MAX_SUBJECTS) throw new Error(`A shot holds at most ${MAX_SUBJECTS} subjects.`)
+  if (a.kind !== undefined && !SUBJECT_KINDS.some((k) => k.id === String(a.kind).toLowerCase())) throw new Error(`No stand-in called "${a.kind}". There are: ${SUBJECT_KINDS.map((k) => k.id).join(', ')}.`)
+  checkParts(a.parts)
+  const sid = newSubjectId(sc.subjects)
+  // (each new one gets the next clear colour nothing in the shot has yet)
+  const free = SCENE_COLORS.slice(0, 8).find((col) => !sc.subjects.some((s) => s.color === col.hex)) || SCENE_COLORS[sc.subjects.length % 8]
+  const { id: _i, ids: _d, ...rest } = a
+  void _i
+  void _d
+  const one = cleanSubject(rest, { id: sid, kind: 'person', color: free.hex, x: 0, y: 0, z: 0, turn: 0, size: 1 })
+  commit(withScene(getState().project, new Set([c.id]), (x) => ({ ...x, subjects: [...x.subjects, one] })))
+  setState({ sceneSubject: sid })
+  const list = [...sc.subjects, one]
+  const text = `Added ${subjectWords(one, list)} to the 3D shot.`
+  status(text)
+  return { id: c.id, subject: sid, name: subjectName(one, list), text }
+}
+// Change one subject of a shot (subject: its id, its name or its colour): kind, name, color, hidden, and where it is:
+// x, y, z, turn, size. A setting that is animated gets a keyframe at `time` (default: the playhead); key: true gives
+// every one of x, y, z, turn, size that is named a keyframe there, which is how a subject is made to MOVE: one call
+// for where it starts, one for where it ends (or setSubjectPath for several moments at once).
+export function setSubject(a: { id?: string; ids?: string[]; subject: string; time?: number; key?: boolean; live?: boolean; hidden?: boolean; keep?: boolean } & Partial<Omit<SceneSubject, 'id' | 'hidden' | 'keep'>>): { id: string; subject: string; time: number; text: string } {
+  const c = sceneTargets(a)[0]
+  const time = snapTime(Math.max(c.start, Math.min(clipEnd(c), a.time ?? getPlayhead().time)))
+  const who = findSubject(c.scene!, a.subject)
+  if (a.kind !== undefined && !SUBJECT_KINDS.some((k) => k.id === String(a.kind).toLowerCase())) throw new Error(`No stand-in called "${a.kind}". There are: ${SUBJECT_KINDS.map((k) => k.id).join(', ')}.`)
+  checkParts(a.parts)
+  const now = sceneAt(c, time).subjects.find((s) => s.id === who.id)!
+  const clean = cleanSubject(a, now)
+  const where: Partial<Record<SubField, number>> = {}
+  for (const f of SUB_FIELDS) if ((a as Record<string, unknown>)[f] !== undefined) where[f] = clean[f] ?? 0
+  let p = withSubjectAt(getState().project, c.id, who.id, where, time, !!a.key)
+  if (a.kind !== undefined || a.name !== undefined || a.color !== undefined || a.hidden !== undefined || a.keep !== undefined || a.parts !== undefined)
+    p = withScene(p, new Set([c.id]), (sc) => ({
+      ...sc,
+      subjects: sc.subjects.map((s) => (s.id === who.id ? cleanSubject({ kind: a.kind, name: a.name, color: a.color, hidden: a.hidden, keep: a.keep, parts: a.parts }, s) : s))
+    }))
+  if (p === getState().project) throw new Error('setSubject needs something to set: x, y, z, turn, tip, lean, size, kind, name, color, hidden, keep or parts.')
+  if (a.live) setLive(p)
+  else commit(p)
+  const after = p.clips.find((x) => x.id === c.id)!.scene!
+  return { id: c.id, subject: who.id, time, text: `Changed ${subjectWords(after.subjects.find((s) => s.id === who.id)!, after.subjects)}.` }
+}
+// A subject's way through the shot: points [{time, x?, y?, z?, turn?, size?}, ...] (time in timeline seconds).
+// Between them it glides; ease says how. replace: true forgets the keyframes those settings had.
+export function setSubjectPath(a: { id?: string; subject: string; points: Record<string, unknown>[]; ease?: Ease; replace?: boolean }): { subject: string; points: number; settings: string[]; text: string } {
+  const c = sceneTargets(a)[0]
+  const who = findSubject(c.scene!, a.subject)
+  const points = pathPoints(a.points, 'setSubjectPath')
+  if (a.ease !== undefined && !EASE_IDS.includes(a.ease)) throw new Error(`Unknown ease "${a.ease}". Use: ${EASE_IDS.join(', ')}`)
+  const next = withPath(getState().project, c, SUB_FIELDS, (f) => `${who.id}.${f}` as KeyProp, points, a.ease, !!a.replace, (f, v, base) => cleanSubject({ [f]: v }, { ...who, [f]: base })[f as SubField] ?? 0)
+  commit(next)
+  const settings = SUB_FIELDS.filter((f) => points.some((q) => q[f] !== undefined))
+  return { subject: who.id, points: points.length, settings, text: `${subjectName(who, c.scene!.subjects)} now moves through ${points.length} moment${points.length === 1 ? '' : 's'} (${settings.join(', ') || 'nothing named'}).` }
+}
+// Take a subject out of a shot (its keyframes go with it).
+export function removeSubject(a: { id?: string; ids?: string[]; subject: string }): { id: string; removed: string; left: number } {
+  const c = sceneTargets(a)[0]
+  const who = findSubject(c.scene!, a.subject)
+  commit(withoutSubject(getState().project, c.id, who.id))
+  if (getState().sceneSubject === who.id) setState({ sceneSubject: null })
+  return { id: c.id, removed: who.id, left: c.scene!.subjects.length - 1 }
+}
+// A shot in numbers and in words, as it is at `time` (default: the playhead, or the shot's start when the playhead
+// is not on it): the camera, every subject with where it is in the scene AND where it shows in the picture
+// (percent from the left and from the top; null = not in the picture), and what is animated.
+export function getScene(a: { id?: string; time?: number } = {}): {
+  id: string
+  name: string
+  start: number
+  end: number
+  time: number
+  camera: SceneCamera
+  cameraInWords: string
+  look: { ground: string; sky: string; grid: boolean; shade: number; greyBox: boolean }
+  subjects: { id: string; name: string; kind: string; color: string; colorName: string; x: number; y: number; z: number; turn: number; tip: number; lean: number; size: number; hidden: boolean; keepsColor: boolean; parts: number; metres: [number, number, number]; inPicture: { left: number; top: number; metresAway: number } | null }[]
+  animated: Record<string, { time: number; value: number; ease: Ease }[]>
+  text: string
+} {
+  const c = sceneTargets(a)[0]
+  const ph = getPlayhead().time
+  const time = a.time !== undefined ? Math.max(c.start, Math.min(clipEnd(c), Number(a.time))) : ph >= c.start && ph < clipEnd(c) ? ph : c.start
+  const sc = sceneAt(c, time)
+  const { width: W, height: H } = getState().project.settings
+  const pose = cameraPose(sc.camera, W / H, time - c.start)
+  const subjects = sc.subjects.map((s) => {
+    const at = projectPoint(pose, subjectMiddle(s))
+    const seen = at && at.u >= 0 && at.u <= 1 && at.v >= 0 && at.v <= 1
+    return { id: s.id, name: subjectName(s, sc.subjects), kind: s.kind, color: s.color, colorName: colorName(s.color), x: s.x, y: s.y, z: s.z, turn: s.turn, tip: s.tip || 0, lean: s.lean || 0, size: s.size, hidden: !!s.hidden, keepsColor: !!s.keep, parts: sceneParts(s).length, metres: subjectSize(s), inPicture: seen && !s.hidden ? { left: Math.round(at.u * 1000) / 10, top: Math.round(at.v * 1000) / 10, metresAway: Math.round(at.depth * 10) / 10 } : null }
+  })
+  const animated = getKeyframes({ id: c.id })
+  for (const k of Object.keys(animated)) if (!isSceneKeyProp(k)) delete animated[k]
+  const name = c.name || sc.name || '3D shot'
+  const lines = [
+    `3D shot ${c.id}${c.name || sc.name ? ` "${name}"` : ''}, ${c.start.toFixed(2)}s to ${clipEnd(c).toFixed(2)}s, as it is at ${time.toFixed(2)}s.`,
+    `Camera: ${cameraWords(sc.camera)}. (orbit ${sc.camera.orbit}, rise ${sc.camera.rise}, dist ${sc.camera.dist}, pan ${sc.camera.pan}, tilt ${sc.camera.tilt}, roll ${sc.camera.roll}, lens ${sc.camera.lens}, looking at x ${sc.camera.x}, y ${sc.camera.y}, z ${sc.camera.z})`,
+    ...subjects.map((s) => `- ${s.id} ${s.name}: ${aOrAn(s.colorName)} ${s.kind === 'custom' ? `object of ${s.parts} parts` : s.kind}, ${s.metres[0]} m wide, ${s.metres[1]} high, ${s.metres[2]} deep, at x ${s.x}, z ${s.z}${s.y ? `, ${s.y} m up` : ''}, turned ${s.turn}°${s.tip ? `, tipped ${s.tip}°` : ''}${s.lean ? `, leaning ${s.lean}°` : ''}${s.size !== 1 ? `, size ${s.size}` : ''}${s.hidden ? ' (hidden)' : s.inPicture ? `; in the picture ${s.inPicture.left}% from the left, ${s.inPicture.top}% from the top, ${s.inPicture.metresAway} m from the camera` : '; NOT in the picture'}`),
+    Object.keys(animated).length ? `Animated: ${Object.entries(animated).map(([k, v]) => `${k} (${v.length} keyframes)`).join(', ')}.` : 'Nothing is animated.'
+  ]
+  if (!subjects.length) lines.splice(2, 0, 'Nothing is in the shot yet (addSubject).')
+  if (sc.grey) {
+    const kept = subjects.filter((s) => s.keepsColor && !s.hidden)
+    lines.push(`It is drawn as a grey box: greys, lit, no outlines. ${kept.length ? `In colour: ${kept.map((s) => `${s.name} (${s.colorName})`).join(', ')}.` : 'Nothing keeps its colour (setSubject {keep: true}).'}`)
+  }
+  return { id: c.id, name, start: c.start, end: clipEnd(c), time: r3(time), camera: sc.camera, cameraInWords: cameraWords(sc.camera), look: { ground: sc.ground, sky: sc.sky, grid: sc.grid, shade: sc.shade, greyBox: !!sc.grey }, subjects, animated, text: lines.join('\n') }
+}
 void SHAPE_KEYS
 
 // ---- animated titles (the motion presets) ----
@@ -2916,7 +3304,8 @@ export async function textImagesFor(project: Project, range: ExportRange | null 
   const R1 = range ? range.end : projectDuration(project)
   const blends = clipBlends(project)
   const moves = (c: Project['clips'][number]) => !!(c.anim && findPreset(c.anim.preset))
-  const animated = project.clips.filter((c) => ((c.kind === 'text' && c.text) || (c.kind === 'shape' && c.shape)) && (moves(c) || hasPictureKeys(c)) && !hidden.has(c.trackId))
+  const drawn = (c: Project['clips'][number]) => (c.kind === 'text' && !!c.text) || (c.kind === 'shape' && !!c.shape) || (c.kind === 'scene' && !!c.scene)
+  const animated = project.clips.filter((c) => drawn(c) && (c.kind === 'scene' ? sceneMoves(c) : moves(c) || hasPictureKeys(c)) && !hidden.has(c.trackId))
   let sheet: HTMLCanvasElement | null = null
   // one frame of a keyframed title that has no motion preset
   const plainFrame = (t: Parameters<typeof drawTextClip>[3]) => {
@@ -2934,30 +3323,32 @@ export async function textImagesFor(project: Project, range: ExportRange | null 
   }
   let made = 0
   for (const c of project.clips) {
-    if (hidden.has(c.trackId) || !((c.kind === 'text' && c.text) || (c.kind === 'shape' && c.shape))) continue
+    if (hidden.has(c.trackId) || !drawn(c)) continue
     if (!animated.includes(c)) {
-      out[c.id] = c.kind === 'shape' ? shapeFrame(W, H, c.shape!).toDataURL('image/png') : renderTextPng(W, H, c.text!)
+      out[c.id] = c.kind === 'scene' ? sceneFrame(W, H, c.scene!).toDataURL('image/png') : c.kind === 'shape' ? shapeFrame(W, H, c.shape!).toDataURL('image/png') : renderTextPng(W, H, c.text!)
       continue
     }
     const win = clipWindow(c, blends.get(c.id), R0, R1, fps)
     if (!win) continue
     // A picture per frame while something moves (the preset coming in, playing out again at the end,
     // or keyframes running); while nothing moves, one picture stands for all those frames.
-    const lastKey = lastKeyTime(c)
+    // (a camera that shakes moves for the whole clip)
+    const lastKey = c.kind === 'scene' && (c.scene!.camera.shake || 0) > 0 ? Infinity : lastKeyTime(c)
     const images: string[] = []
     const items: { image: number; frames: number }[] = []
     const frames = win.f1 - win.f0
     let hold = -1 // the picture that stands for the frames where nothing moves
     for (let j = 0; j < frames; j++) {
       const local = R0 + (win.f0 + j) / fps - c.start
-      const moving = local < lastKey || (moves(c) && motionMoving(c.text!, c.anim!, local, c.duration))
+      const moving = local < lastKey || (c.kind === 'text' && moves(c) && motionMoving(c.text!, c.anim!, local, c.duration))
       if (!moving && hold >= 0) {
         const lastItem = items[items.length - 1]
         if (lastItem.image === hold) lastItem.frames++
         else items.push({ image: hold, frames: 1 })
         continue
       }
-      if (c.kind === 'shape') images.push(shapeFrame(W, H, shapeAt(c, c.start + local)).toDataURL('image/png'))
+      if (c.kind === 'scene') images.push(sceneFrame(W, H, sceneAt(c, c.start + local), local).toDataURL('image/png'))
+      else if (c.kind === 'shape') images.push(shapeFrame(W, H, shapeAt(c, c.start + local)).toDataURL('image/png'))
       else {
         const look = c.keys ? textAt(c, c.start + local) : c.text!
         images.push((moves(c) ? motionFrame(W, H, look, c.anim!, local, c.duration) : plainFrame(look)).toDataURL('image/png'))
@@ -2965,7 +3356,7 @@ export async function textImagesFor(project: Project, range: ExportRange | null 
       items.push({ image: images.length - 1, frames: 1 })
       hold = moving ? -1 : images.length - 1
       if (++made % 4 === 0) {
-        status(`Preparing animated titles… ${made} pictures`)
+        status(c.kind === 'scene' ? `Drawing the 3D shot… ${made} pictures` : `Preparing animated titles… ${made} pictures`)
         await new Promise((r) => setTimeout(r)) // let the window breathe
       }
     }
@@ -4275,6 +4666,7 @@ export const commands: Record<string, (args?: any) => unknown> = {
   slideClip: (a: Parameters<typeof slide>[0]) => slide(a),
   rippleToPlayhead: (a: { side: 'before' | 'after' } | 'before' | 'after') => rippleToPlayhead(typeof a === 'string' ? a : a.side),
   razor: (a: { id: string; time: number }) => razorAt(a),
+  cutAtScenes: (a: Parameters<typeof cutAtScenes>[0]) => cutAtScenes(a),
   setTool: (a: { tool: Tool } | Tool) => setTool(typeof a === 'string' ? a : a.tool),
   addMarker: (a?: Parameters<typeof addMarker>[0]) => addMarker(a || {}),
   removeMarker: (a?: Parameters<typeof removeMarker>[0]) => removeMarker(a || {}),
@@ -4321,6 +4713,16 @@ export const commands: Record<string, (args?: any) => unknown> = {
   listShapePresets,
   addShape: (a?: Parameters<typeof addShape>[0]) => addShape(a || {}),
   setShape: (a: Parameters<typeof setShape>[0]) => setShape(a),
+  listSceneKinds,
+  addScene: (a?: Parameters<typeof addScene>[0]) => addScene(a || {}),
+  setScene: (a: Parameters<typeof setScene>[0]) => setScene(a || {}),
+  getScene: (a?: Parameters<typeof getScene>[0]) => getScene(a || {}),
+  setCamera: (a: Parameters<typeof setCamera>[0]) => setCamera(a || {}),
+  setCameraPath: (a: Parameters<typeof setCameraPath>[0]) => setCameraPath(a),
+  addSubject: (a?: Parameters<typeof addSubject>[0]) => addSubject(a || {}),
+  setSubject: (a: Parameters<typeof setSubject>[0]) => setSubject(a),
+  setSubjectPath: (a: Parameters<typeof setSubjectPath>[0]) => setSubjectPath(a),
+  removeSubject: (a: Parameters<typeof removeSubject>[0]) => removeSubject(a),
   setMotion: (a: Parameters<typeof setMotion>[0]) => setMotion(a),
   listStyles,
   saveStyle: (a: { kind: 'text' | 'captions'; name: string; id?: string }) => saveStyle(a),

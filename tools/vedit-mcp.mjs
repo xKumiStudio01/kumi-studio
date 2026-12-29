@@ -97,6 +97,12 @@ function timelineText(s) {
         lines.push(`  [${c.id}] ${sec(c.start)}-${sec(c.start + c.duration)}  SHAPE ${h.type}${h.name ? ` "${h.name}"` : ''}  at x=${h.x} y=${h.y} size ${h.w}x${h.h}  fill ${h.fill}${h.gradient !== 'none' ? ` ${h.gradient} gradient to ${h.fill2}` : ''}${keyed.length ? `  (keyframes on ${keyed.join(', ')})` : ''}${sel}`)
         continue
       }
+      if (c.kind === 'scene' && c.scene) {
+        const sc = c.scene
+        const keyed = Object.keys(c.keys || {})
+        lines.push(`  [${c.id}] ${sec(c.start)}-${sec(c.start + c.duration)}  3D SHOT${c.name || sc.name ? ` "${c.name || sc.name}"` : ''}  camera orbit ${sc.camera.orbit} rise ${sc.camera.rise} dist ${sc.camera.dist} lens ${sc.camera.lens}  in it: ${sc.subjects.map((x) => `${x.id} ${x.name ? `"${x.name}" ` : ''}${x.kind}`).join(', ') || 'nothing'}${keyed.length ? `  (keyframes on ${keyed.join(', ')})` : ''}${sel}  (getScene says it in full)`)
+        continue
+      }
       if (c.kind === 'text' && c.text) {
         const t = c.text
         lines.push(`  [${c.id}] ${sec(c.start)}-${sec(c.start + c.duration)}  TEXT ${JSON.stringify(t.text)}  font "${t.font}" size ${t.size} color ${t.color} at x=${t.x} y=${t.y}${t.box ? ' box' : ''}${sel}`)
@@ -258,6 +264,75 @@ const ACTIONS_HELP = `Editor actions (times are seconds; they snap to whole fram
 - replaceInCaptions {find, replace}    fix a misheard word or phrase everywhere ("for tea" -> "forty")
 - setCaptions {on?, preset?, style?, vocab?}   preset: "Clean", "Boxed", "Pop", "Karaoke", "One word". style: {font, size, color, y, uppercase, highlight, highlightColor,
                                        outline, box, maxChars...}. vocab: names and words the speech engine should get right (then transcribe with redo: true)
+- addScene {time?, duration?, track?, name?, camera?, subjects?, empty?, ground?, sky?, grid?, shade?, grey?}   3D SHOTS (previz): a clip that is a small 3D scene the editor draws:
+                                       a camera, and stand-ins made of blocks, each in ONE flat colour. It is for working a shot out BEFORE it is filmed or
+                                       generated: where the camera is, what lens, who is where and how they move. Its export is the reference clip a video
+                                       model is given, and the flat colours are how the prompt names things ("the red person runs to the blue vehicle").
+                                       Lengths are metres, angles degrees; x = to the right, z = towards the front (the camera at orbit 0), y = up.
+                                       subjects: [{kind, name?, color?, x?, y?, z?, turn?, size?}] with kind person | vehicle | creature | box | ball | tree |
+                                       wall | building (listSceneKinds says what each is), or {parts: [...]} for an object you build (see addSubject) and color "#rrggbb" or red, blue, yellow, green, orange, purple, pink,
+                                       teal, white, black, grey, brown. Without subjects it starts with one person; empty: true starts with none.
+                                       camera: {orbit, rise, dist, pan, tilt, roll, lens, shake, x, y, z} (see setCamera). Returns the clip's id and each subject's id.
+                                       ONE SHOT IS ONE CLIP: a storyboard of five shots is five 3D shots in a row on the timeline, each as long as its shot.
+- getScene {id?, time?}                a shot in numbers and words: the camera, every subject with where it stands AND where it shows in the picture (percent from
+                                       the left and top; "NOT in the picture" when the camera does not see it), and what is animated. Read it after you change a
+                                       shot, and look with get_frame: a shot is only right when the picture shows it.
+- setCamera {id?, time?, key?, angle?, lookAt?, fit?, reset?, still?, orbit?, rise?, dist?, pan?, tilt?, roll?, lens?, shake?, x?, y?, z?}   move a shot's camera. orbit: degrees around
+                                       what it looks at (0 = from the front, 90 = from the right, 180 = from behind). rise: degrees above the horizon (0 = level,
+                                       90 = straight down; below 0 = from the ground looking up). dist: metres away. pan / tilt: turned on the spot. roll: the
+                                       horizon tipped. lens: millimetres (18 to 28 wide, 35 normal, 85 and up close and flat). shake: hand-held wobble in degrees.
+                                       x, y, z: the point it looks at; lookAt: a subject instead. angle: a ready-made one (front, threequarter, side, behind,
+                                       high, top, low). fit: true moves the camera back and aims it so that EVERYTHING in the shot is in the picture (fit: "s3" or
+                                       a list: those subjects), keeping its angle and lens: use it after building a scene, then look with get_frame.
+                                       reset: true = the camera of a new shot, standing still. still: true = take the camera's MOVE away (all its keyframes in the shot) and leave it as it is at time: do that before you frame a shot afresh. A setting that is animated gets a keyframe at time; key: true gives
+                                       every setting named a keyframe.
+- setCameraPath {id?, points: [{time, orbit?, rise?, dist?, lens?, x?, ...}], ease?, replace?}   a camera MOVE: where it is at several moments (timeline seconds);
+                                       it glides between them (ease "inout" = gently away and gently in). A push-in is dist from 10 to 4; an orbit is orbit from
+                                       0 to 90; a crane up is rise from 5 to 40.
+- addSubject {id?, kind?, parts?, name?, color?, x?, y?, z?, turn?, size?}   put something into a shot. turn 0 faces the front; size 1 = real size (a person is 1.8 m).
+                                       ANYTHING THAT IS NOT IN THE LIST OF KINDS YOU BUILD YOURSELF, with parts: a list of solids that together are one
+                                       object (a chest with a lid, an arch, a bridge, a cliff, a ramp, a table, a doorway). Each part is
+                                       {shape: "box" | "ball" | "cyl" | "cone", at: [x, y, z], size: [wide, high, deep], turn?: [x, y, z], axis?, tone?, color?}:
+                                       at = the part's MIDDLE in metres, on an object that stands on the ground at y 0 and faces +z (so a box 1 high
+                                       that stands on the ground is at y 0.5); turn = degrees about x, then y, then z, around the part's own middle
+                                       ([0, 0, 20] leans it sideways, [-15, 0, 0] makes a ramp of a flat box); axis "x" or "z" lays a cylinder or cone
+                                       down; tone 0.6 = that part darker, 1.3 = lighter; color = that part alone in another colour. Up to 80 parts.
+                                       The object is then ONE subject: it is placed, turned, sized, coloured, moved and animated as a whole (x, y, z,
+                                       turn, size), and setSubject {subject, parts} rebuilds it. Build the set from several objects (each cliff, each
+                                       prop) rather than one huge one, so the user can drag each. Keep ONE colour per thing a prompt will name.
+                                       A treasure chest: parts [{shape: "box", at: [0, 0.3, 0], size: [1, 0.6, 0.6]}, {shape: "cyl", at: [0, 0.6, 0],
+                                       size: [1, 0.6, 0.6], axis: "x"}, {shape: "box", at: [0, 0.45, 0.31], size: [0.14, 0.18, 0.04], tone: 0.5}].
+- setSubject {id?, subject, time?, key?, x?, y?, z?, turn?, tip?, lean?, size?, kind?, name?, color?, parts?, hidden?, keep?}   change one (subject: its id "s1",
+                                       its name, or its colour). tip: degrees tipped forward about its own left-right line, around its own zero
+                                       point (below 0 = back); lean: degrees leaned to its left. A ROLLING ball: build it with its parts around
+                                       [0, 0, 0], stand it at y = its radius, face it the way it goes, and animate tip (360 for every turn: one turn
+                                       carries it 3.14 x its width). A LID THAT OPENS: make the lid an object of its own whose zero point is the
+                                       hinge, and animate its tip from 0 to about -100. Someone ducking aside: lean 20 or -20 for a moment.
+- setSubjectPath {id?, subject, points: [{time, x?, y?, z?, turn?, tip?, lean?, size?}], ease?, replace?}   how a subject MOVES through the shot: where it is at several moments.
+                                       Turn it the way it goes. Someone walking covers about 1.4 m a second, someone running 5, a car in town 14.
+- removeSubject {id?, subject} · setScene {id?, name?, ground?, sky?, grid?, shade?, sunTurn?, sunRise?, grey?}   shade 0 = flat colours (best as a reference), 1 = sun and shadows.
+                                       grey: true makes the shot a GREY BOX: everything is drawn in greys and lit, with no outlines and no metre
+                                       lines, and only subjects with keep: true (setSubject {subject, keep: true}) have their colour. Two ways to
+                                       hand a shot to a video model, and they suit different models:
+                                       - FLAT COLOURS (grey off) for a model that follows a reference loosely and needs to be told what is what;
+                                       - A GREY BOX for a model that takes a reference video along with pictures (reference-to-video). The prompt
+                                         then says that the grey video gives the cuts, the camera, the timing, where things are and how big,
+                                         and NOTHING about the look; says what each coloured shape stands for; and lists the grey shapes under
+                                         what must not appear. The look comes from reference pictures (a character sheet, each place empty).
+                                       A model that EDITS a video (video-to-video) repaints what it is given and keeps every shape in it: a boulder
+                                       built from a ball and a box comes back as a rock with a box in it. So whatever the look: build a stand-in
+                                       with the OUTLINE of the real thing and no detail the real thing does not have.
+                                       A STORYBOARD OR A WHOLE SCENE (several shots: a wide one, a mid one, a close-up) is a ROW of 3D shots, one
+                                       addScene for each shot, one after another on the timeline. A shot knows nothing of the one before, so
+                                       give EVERY shot the whole set (the same subjects with the same ids and parts) and put what moved where
+                                       the last shot left it; then each shot gets its own camera and its own moves. A figure in a pose (running,
+                                       arms up, reaching) is an object you build in that pose for that shot: limbs do not move during a shot,
+                                       the whole figure does (place, turn, tip, lean). Add a marker over each shot (addMarker {time, end, name,
+                                       note}) with what happens in it and the prompt for a video model, naming things by their colours. Look
+                                       at each shot with get_frame, at a moment of its action, before you say it is done.
+                                       The camera's and the subjects' moves are ordinary keyframes under the names cam.orbit, cam.rise, cam.dist, cam.pan, cam.tilt,
+                                       cam.roll, cam.lens, cam.shake, cam.x, cam.y, cam.z and <subject id>.x, .y, .z, .turn, .tip, .lean, .size: setKeyframe, animate, moveKeyframe,
+                                       getKeyframes and clearKeyframes take them. To hand a shot to a video model: exportTo with range set to the clip.
 - addShape {preset?, time?, duration?, track?, style?, square?}   SHAPES: a box, circle, triangle or line drawn by the editor, in a color or a gradient.
                                        preset: a ready-made one from listShapePresets ("Rectangle", "Circle", "Line", "Lower-third bar", "Underline",
                                        "Bottom gradient", "Vignette", "Color background", "Pop-in badge"). style: {type "rect"|"ellipse"|"triangle"|"line",
@@ -308,6 +383,17 @@ const ACTIONS_HELP = `Editor actions (times are seconds; they snap to whole fram
                                        All four stop when a clip runs out of footage: read the result ({start, in, duration, changed}).
 - rippleToPlayhead {side}              "before": remove from the previous cut to the playhead and close the gap; "after": from the playhead to the next cut.
 - razor {id, time}                     cut one clip (and its linked clips) at a timeline time.
+- cutAtScenes {ids?, sensitivity?}       CUT AT SCENE CHANGES: a video clip that holds several shots, because the film came as ONE FILE
+                                       (made elsewhere, or made whole by a video model from a previz), is cut where its PICTURE cuts, its
+                                       own sound with it, so every shot is a clip of its own to move, trim, reorder or remove. Each cut
+                                       lands on the first frame of the new shot; nothing moves, what plays stays the same, and it is one
+                                       undo step. The given clips, else the selected ones. Do this FIRST when someone wants to rearrange or
+                                       shorten such a film: never cut it by eye or by where a plan says the cuts should be (a generated
+                                       film's cuts drift from its plan). sensitivity: "medium" (default) finds hard cuts and leaves fast
+                                       action and a shaking camera alone; "low" only the plainest cuts; "high" also faint ones and may cut
+                                       inside a busy shot. A dissolve between two shots is not found. Returns pieces, the cut times and a
+                                       sentence; a clip of one shot is left as it is and the answer says so. Not for pictures, titles,
+                                       3D shots, freeze frames, sequences or a clip that plays backwards.
 - addMarker {time?, name?, color?} / removeMarker {id? | time?} / listMarkers   markers: named points on the timeline (clips snap to them).
 - copy {ids?} / cut {ids?} / paste {at?, insert?}   copy clips and paste them: the earliest lands at "at" (default the playhead), each on the track it came
                                        from, over what is there; insert: true pushes everything after it later instead. The copy survives opening
@@ -785,7 +871,7 @@ async function handle(msg) {
         capabilities: { tools: {} },
         serverInfo: { name: 'vedit', title: NAME, version: '0.2.0' },
         instructions:
-          'Tools for ' + NAME + ', the video editor the user has open. Start with get_timeline (it also gives the rules the owner set for every video: follow them), read get_notes, use say to narrate each step, check your work with get_frame or screenshot, and use ask_user instead of guessing. When you bring an edit you made outside the editor into it, carry every effect over as well, each as a clip of its own over the footage (run_action addOverlay; its description says how). Never relink media unless the user asks, and never move or delete their footage.'
+          'Tools for ' + NAME + ', the video editor the user has open. Start with get_timeline (it also gives the rules the owner set for every video: follow them), read get_notes, use say to narrate each step, check your work with get_frame or screenshot, and use ask_user instead of guessing. When you bring an edit you made outside the editor into it, carry every effect over as well, each as a clip of its own over the footage (run_action addOverlay; its description says how). To work a shot out before it is filmed or generated (previz: camera, lens, who stands where and how they move), the editor has 3D shots (run_action addScene). Never relink media unless the user asks, and never move or delete their footage.'
       })
     case 'ping':
       return reply({})

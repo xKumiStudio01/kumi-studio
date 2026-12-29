@@ -1135,6 +1135,180 @@ to look. The app shows the user a running estimate of what it has sent you.
   The helper the editor starts for notes (main/agent.ts) is not told: it cannot render files.
   Not built: a button for this in the window (a person drags the file to a track and picks the
   blend mode), telling a see-through file from one on black by looking at it.
+- 3D shots, "previz" (2026-12-29; `shared/scene.ts`, `renderer/src/scene3d.ts`, `components/ScenePanel.tsx`,
+  `tests/scene-test.mjs`): the owner wants to work a shot out INSIDE the editor before any video
+  is generated (camera, lens, who stands where, how they move), by hand in the picture and
+  through the same commands for an AI, and to hand the export to a video model as the
+  reference. A 3D shot is a clip with `kind: 'scene'` and `scene: SceneProps`: plain data, a
+  camera and up to `MAX_SUBJECTS` stand-ins made of blocks, each in ONE flat colour (the colours
+  have names, `SCENE_COLORS`, because a prompt names things by them). `isDrawn(c)` is true for
+  it, so it has no media file and everything that skips titles and shapes skips it.
+  - UNITS: metres and degrees, y up, the ground at y 0. x = to the right, z = towards the
+    front; a subject at turn 0 faces the front, which is where the camera stands at orbit 0.
+    The camera is `{orbit, rise, dist, pan, tilt, roll, lens, shake, x, y, z}`: it looks at
+    (x, y, z) from `dist` away, `orbit` degrees around and `rise` degrees above the horizon;
+    pan / tilt / roll turn it on the spot; `lens` is millimetres on a 36 mm gate; `shake` is a
+    wobble worked out from the clip's own time, so it is the same every time it is drawn.
+  - ONE CAMERA IN PLAIN JS. `cameraPose` (shared/scene.ts) works out where the camera is and
+    which way it looks; `projectPoint`, `rayThrough`, `groundUnder` and `subjectUnder` are
+    built on it. three.js is only HANDED that pose. So the picking in the viewer, the names
+    over the picture, `getScene`'s "where it shows in the picture" and the suite all use the
+    camera the picture is drawn with. Never ask three.js where something is.
+  - DRAWING: `drawScene(W, H, scene, local)` in scene3d.ts, the only file that imports three.
+    It draws on a WebGL canvas of its own and returns it; the engine lays that on the program
+    picture in the branch titles and shapes use (so fades, a mask and a blend mode work as for
+    them), and the export gets PNGs of the same function through `textImagesFor`: one picture
+    while nothing moves, one per frame while a keyframe runs, and one per frame for the whole
+    clip when the camera shakes. `shade` 0 uses materials that ignore light, so a stand-in is
+    EXACTLY its colour (the suite reads the pixels); above 0 a sun and soft shadows come in.
+    Outlines and darker parts (a visor, wheels) are drawn on purpose, so a pixel at a
+    subject's middle may be an outline: the suite reads the points around it too. Up to six
+    built scenes are kept; a scene is built again when what it is made of changes, not when
+    it only moves. three has no types of its own here: `renderer/src/three.d.ts` declares the
+    module as "anything", and scene3d.ts is the only place that pays for that.
+  - MOVES ARE ORDINARY KEYFRAMES under dotted names in `clip.keys`: `cam.<field>` and
+    `<subject id>.<field>` (x, y, z, turn, size, tip, lean; ids are "s1", "s2" ...). `KeyProp` allows such
+    names; `KEY_PROPS` is still only the fixed list, so ANYTHING THAT WALKS A CLIP'S KEYFRAMES
+    uses `keyPropsOf(clip)` (shared/keys.ts), ranges come from `keyRange(prop)` (actions.ts)
+    and labels from `keyLabel(prop, clip)` (Inspector.tsx). `sceneAt(clip, t)` is the scene at
+    a moment. Trims, splits, the diamonds, the Curves panel, `setKeyframe`, `animate`,
+    `moveKeyframe` and `clearKeyframes` then work unchanged. The plain settings (x, y, scale,
+    opacity, rotation) are REFUSED for a 3D shot in words that name the dotted ones: the shot
+    fills the frame. LUTs and blur / sharpen pass a 3D shot over.
+  - BY HAND (Viewer.tsx `onSceneDown`, before `onPictureDown` in the overlay's chain): the
+    SELECTED shot under the playhead is worked on. Drag = orbit and height, Shift + drag = the
+    point it looks at, the wheel over the picture = distance (only while the view is fitted;
+    one undo step, taken 350 ms after the wheel stops); drag a subject = it moves over the
+    ground from where it was taken hold of, Alt = turn, Shift = lift. A drag starts after
+    three pixels, is `setLive` throughout and one `commit` at the end. A title lying over the
+    shot is still clicked as a title. `store.sceneSubject` is the subject the Clip tab shows;
+    the names over the picture (`.scene-name`) are SVG in the overlay, never in the canvas.
+    A double-click on the picture selects a shot that is not selected. Each write goes
+    through `withCameraAt` / `withSubjectAt` (ops.ts): a keyframe at the playhead for a
+    setting that is animated, a plain change otherwise.
+  - THE BUTTON is "+ 3D shot" in the timeline's row of tools (`.tl-tools .add-shot`), beside
+    "+ Marker", and "Add a 3D shot here" in a track's right-click menu. It is NOT in the top
+    bar: that row is full (firstlook-test and scene-test check both rows still fit).
+  - Commands: `addScene`, `setScene`, `getScene {id?, time?}` (numbers, words, and for each
+    subject where it shows in the picture or that it does not), `setCamera {angle?, lookAt?,
+    time?, key?, ...}`, `setCameraPath`, `addSubject`, `setSubject`, `setSubjectPath`,
+    `removeSubject` (its keyframes go with it), `listSceneKinds`. A subject is found by id,
+    name, or a colour or kind only one has. What an AI is told is in tools/vedit-mcp.mjs: the
+    block that starts at `addScene` in `ACTIONS_HELP`, one sentence in the server's
+    `instructions`, and a line per shot in `timelineText`; the suite reads all three over stdio.
+  - AN OBJECT OF ITS OWN (the owner's first trial: the shot only had the ready-made kinds, and
+    building a scene is what the AI is there for). A subject with `kind: 'custom'` carries
+    `parts` on itself: up to `MAX_PARTS` solids, each `{shape, at (its middle), size [wide,
+    high, deep], axis?, turn? [x, y, z] degrees, tone?, color?}`. `partsOf(subject)` is what
+    anything is drawn from and `subjectBox(subject)` the box around it (turned parts
+    included: `turnPoint` is three.js's own order of turns, in plain JS); picking, the name
+    over it, `subjectSize` and `fitCamera` use those, never `kindOf(...).parts` directly. It
+    is ONE subject: placed, turned, sized, coloured and animated as a whole, so no keyframe
+    name was added. `addSubject {parts}` / `addScene {subjects: [{parts}]}` make one,
+    `setSubject {subject, parts}` rebuilds it; parts that cannot be used are refused in words
+    (`checkParts`), not dropped quietly. Giving it another kind drops its parts. The drawing
+    tells a changed object by its LIST (a new list = built again), so always hand over a new
+    list, never change one in place. By hand an object can only be placed, not built: the
+    Clip tab says so (`.scene-own`) and "Add" does not offer the kind.
+  - `setCamera {fit: true | subject | [subjects]}` ("See everything", `.scene-fit`) aims the
+    camera at the ball around those subjects and moves it back until the ball is in the
+    picture, keeping angle and lens; `{reset: true}` ("Reset camera", `.scene-reset`) is the
+    camera of a new shot. `{still: true}` ("Clear move", `.scene-still`, greyed while the
+    camera has no keyframes) takes the camera's MOVE away: every `cam.*` keyframe of the
+    shot goes and the camera stays as it is at the playhead (`withoutCameraMove` in ops.ts),
+    one undo step. Reset does that too: before, a reset on a moving camera only wrote
+    keyframes at the playhead, and the owner had no way to frame a shot of mine afresh
+    without removing keyframes one setting at a time. The haze towards the horizon starts further out when the camera
+    stands far back, or a large set seen whole was lost in it.
+  - A new KIND of stand-in is an entry in `SUBJECT_KINDS` (a list of parts: box, ball, cyl,
+    cone); a new camera setting is a field in `CAM_FIELDS` with its range and label, a line in
+    `cameraPose`, and a slider in ScenePanel. A timeline for another editor leaves 3D shots
+    out and says so (`left.scenes`).
+  - MEASURED: eight seconds at Full HD with camera and a subject moving the whole way (240
+    pictures) exported in about 8 s here. Every picture is handed to main at once, as for
+    animated titles; a shot of minutes with a move from end to end has not been tried.
+  - TIP AND LEAN (2026-12-29, for the first whole short: a lid had to open and boulders to
+    roll). A subject has `tip` (degrees forward about its own left-right line; below 0 = back)
+    and `lean` (degrees to its left about its own front-back line); missing = 0, and 0 is
+    never written down (`cleanSubject`). Both are in `SUB_FIELDS`, so they are sliders in the
+    Clip tab, keyframes (`<id>.tip`), and part of `setSubject` / `setSubjectPath` for nothing.
+    Drawn in scene3d.ts as `rotation.set(tip, turn, -lean, 'YXZ')`: turned to where it faces
+    first, then tipped and leaned about its own lines, around its own zero point. So WHERE AN
+    OBJECT'S ZERO POINT IS decides what a tip does: a ball that rolls has its parts around
+    [0, 0, 0] and stands at y = its radius (360 degrees of tip for every 3.14 x its width of
+    way); a lid is an object of its own whose zero point is the hinge. `subjectBox`, picking
+    and the names over the picture do NOT know tip and lean (they use the upright box): good
+    enough to click on, wrong for a thing lying flat.
+  - A GREY BOX (2026-12-29; `scene.grey`, `subject.keep`, `greyOf` in shared/scene.ts). The first
+    short's generated shots copied the stand-ins far too closely: an edit-type video model
+    repaints what it is given, so a boulder built from a ball and a box came back as a rock
+    with a box in it. Other people's way round that, which the owner asked for: hand the model
+    a GREY clip that carries only cuts, camera, place and size, give the look in pictures, and
+    say so in the prompt. `grey: true` on a shot draws everything in the grey its colour's
+    lightness gives (`greyOf`: between `GREY_FROM` and `GREY_FROM + GREY_SPAN`, so a dark cliff
+    and a pale floor still differ), LIT (as if shade were at least 0.8: without light a grey
+    thing on grey ground has no shape), with no outlines and no metre lines; a subject with
+    `keep: true` has its own colour. Neither is written down when off. Both are part of
+    `signature()` in scene3d.ts, so the scene is built again when one changes. It is what the
+    preview shows, so it is what exports. Clip tab: `.scene-grey` under "Look of the shot",
+    `.scene-keep` on the picked subject (only while the shot is a grey box). Commands:
+    `setScene {grey}`, `addScene {grey}`, `setSubject {keep}`; `getScene` gives
+    `look.greyBox`, `keepsColor` per subject and a sentence. WHAT AN AI IS TOLD about when to
+    use which look, and that a stand-in gets the real thing's outline and no false detail, is
+    in the `setScene` line of `ACTIONS_HELP`. The first use: the whole ten-shot short exported
+    as ONE grey clip and given to a reference-to-video model with a character sheet, a
+    picture of the place and a picture of the chest, and one long prompt (what the film is;
+    what each reference is for and what each coloured shape stands for; what stays the same in
+    every shot; the shots with their times, camera first; the look; the sounds; what must not
+    appear, the grey shapes first).
+  - A WHOLE SHORT is a row of 3D shots, one clip a shot, each with the whole set in it (a
+    shot has no knowledge of the one before; what must be the same in the next shot is put
+    in again where the last one left it). A figure in a POSE (running, arms up, reaching) is
+    an object built in that pose for that shot; what moves in a shot is the whole figure
+    (place, turn, tip, lean), not its limbs. The first one made this way, ten shots and 33
+    seconds, was built in under a minute of commands; its marker sections carry each shot's
+    description and the prompt for a video model.
+  - TWO CHATS, ONE EDITOR (2026-12-29, it happened): every chat's tools reach whichever
+    editor is open on port 3275 and whatever project is open in it. While one chat was
+    exporting shot after shot, another chat opened another project in the same window, and
+    the rest of the exports were made from THAT project under the first one's file names.
+    Nothing was changed there, by luck: the remaining steps only exported. Anything that
+    drives the editor over more than a few seconds must look at which project is open
+    (`/state`: `file`) before every step that writes or exports, and stop when it changed.
+    Not built: the tools refusing by themselves when the project changed under them.
+  - NOT BUILT: building an object from parts by hand in the window, parts that move within an
+    object (limbs: a figure that walks or lifts an arm during a shot), the owner's own models
+    (from Blender or elsewhere), a set shared between shots, several cameras in one shot,
+    depth of field, a view from above for laying a scene out, a picture for the guide. `@types/three` was not downloaded (it brings several
+    packages with it: ask first).
+- Cut at scene changes (2026-12-29; `shared/scenes.ts`, `main/scenes.ts`, `cutAtScenes` in actions.ts,
+  `tests/scenes-test.mjs`): the first whole film generated from a grey-box previz came back as ONE
+  clip of ten shots, and the owner could not tell where to cut it; the plan's markers were close
+  but the model's cuts had drifted by up to a tenth of a second. `cutAtScenes {ids?, sensitivity?}`
+  (right-click a clip: "Cut at scene changes", `cutScenes()`) cuts a video-file clip and its
+  linked sound where its PICTURE cuts. One undo step for everything; nothing moves.
+  - MAIN only measures: `sceneChanges(file, start, length)` (IPC `scenes:changes`) runs ffmpeg
+    over the stretch the clip uses (`scale=320:-2,select='gte(scene,0)',metadata=print`) and
+    returns every frame's time IN THE FILE with its "scene" score. Remembered for the session,
+    written nowhere. It reads `media.path`, never a lighter copy.
+  - WHAT A CUT IS is decided in `findCuts` (plain JS): one frame that changes a lot while the
+    frames around it change little: at least `least`, at least `over` times the middle value of
+    the six frames either side, and the largest within `SCENE_GAP`. That is what keeps fast
+    action and a shaking camera whole. The numbers of `SCENE_LEVELS` were MEASURED (the comment
+    at the top of shared/scenes.ts says on what): change them only with new measurements, and
+    leave "medium" the choice a person gets, because the menu has no setting.
+  - WHERE THE CLIP IS CUT is `cutTimesFor`: file time -> clip time through `localAtOffset` (so
+    speed and ramps follow), then the FIRST timeline frame at or after it (`ceil`), so a piece
+    never starts with a frame of the shot before. The cuts are applied from the last to the
+    first with `splitAt(p, t, [id])`, because the clip keeps its id for its first piece.
+  - The looking is awaited, so the clips are cut as they are AFTERWARDS: one that was removed or
+    changed meanwhile is passed over.
+  - A test film's stretches are cut by FRAME COUNT (`trim=end_frame`): a length in seconds
+    rounded up gave a frame too many and looked like a wrong cut. And the first clip placed sets
+    the project's rate: the suite puts a 30-a-second clip down first, so the 24-a-second film's
+    cuts fall between the project's frames.
+  - NOT BUILT: a setting for the sensitivity in the window, dissolves, a clip that plays
+    backwards, a key, progress for a long file (the status line only says it is looking).
 - Footage with few key pictures, black after Play, and a drag the picture did not follow
   (2026-12-19; engine.ts `sync` and `paint`, main/proxy.ts `keyGap`, `tests/playback-test.mjs`).
   The owner found the program picture black after pressing Play, coming back "later" or after

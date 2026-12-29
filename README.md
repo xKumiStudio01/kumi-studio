@@ -13,10 +13,10 @@
 Cut, title, color and mix a video by hand. If you use Claude Code or Codex, it can work in the<br>
 same project with you: circle what you want changed, and every change it makes is one Undo away.
 
-<a href="../../releases/latest/download/Kumi.Studio.0.1.13.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.13, 642 MB, for Windows 10 and 11" width="360"></a>
+<a href="../../releases/latest/download/Kumi.Studio.0.1.14.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.14, 642 MB, for Windows 10 and 11" width="360"></a>
 
 The button is a zip: unzip it and start. Would you rather have it installed, with the Start menu?<br>
-[The setup program](../../releases/latest/download/Kumi.Studio.0.1.13.Setup.exe) (641 MB) is the same editor.
+[The setup program](../../releases/latest/download/Kumi.Studio.0.1.14.Setup.exe) (641 MB) is the same editor.
 
 [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
 
@@ -33,8 +33,9 @@ The button is a zip: unzip it and start. Would you rather have it installed, wit
 ## What is in it
 
 <table>
-<tr><td><b>Editing</b></td><td>A timeline with as many tracks as you need. Split, trim, ripple, roll, slip and slide; a source monitor with insert and overwrite; markers; sequences inside sequences; a version history you can go back in.</td></tr>
+<tr><td><b>Editing</b></td><td>A timeline with as many tracks as you need. Split, trim, ripple, roll, slip and slide; a source monitor with insert and overwrite; markers; sequences inside sequences; a film that came as one file cut into its shots in one step; a version history you can go back in.</td></tr>
 <tr><td><b>Titles and graphics</b></td><td>Titles with styles you can save, twelve animated title presets, shapes and gradients, keyframes with a curves panel, masks you can draw and move.</td></tr>
+<tr><td><b>Planning a shot</b></td><td>3D shots: a small scene with a camera and stand-ins in flat colors, to work out the angle, the lens and who moves where before a shot is filmed or generated. Its export is the clip you hand to a video model as the reference.</td></tr>
 <tr><td><b>Color</b></td><td>From brightness and contrast to color wheels, LUT files (<code>.cube</code>), blur and sharpen, adjustment layers, and a whole look for the video in one step.</td></tr>
 <tr><td><b>Sound</b></td><td>Volume in decibels, a mixer with EQ and a compressor on every track, music that ducks under speech, noise reduction, and loudness measured the way it will export.</td></tr>
 <tr><td><b>Words</b></td><td>Captions and a transcript made from the speech, on your own computer. Cut the video by cutting the words, and save the captions as a <code>.srt</code> file.</td></tr>
@@ -907,6 +908,95 @@ video, like a title.
 - Shapes can be faded, cut, moved between tracks and layered under or over titles like any clip.
   The export shows exactly what the preview shows.
 
+## 3D shots: working a shot out before it is filmed or generated
+
+A **3D shot** is a clip that is a small scene the editor draws: a camera, a ground, and
+stand-ins made of blocks, each in one flat color. It is for planning ("previz"): where the
+camera is, which lens, who stands where and how they move. Nothing in it is meant to look
+finished. When the shot is right you export it, and that clip is the reference you give to a
+video model, or the plan you film by. The flat colors are how you name things in a prompt:
+"the red person runs to the blue car".
+
+- **Add one:** **+ 3D shot** in the row of tools above the timeline (or right-click a track,
+  **Add a 3D shot here**). It lands at the playhead with one person in it. One shot is one
+  clip: a storyboard of five shots is five of them in a row, each as long as its shot.
+- **Move the camera in the picture:** with the shot selected, drag the picture to go around
+  what the camera looks at and higher or lower, turn the mouse wheel to come closer, and hold
+  Shift while dragging to move what it looks at.
+- **Move what is in it:** drag a stand-in over the ground. Alt + drag turns it, Shift + drag
+  lifts it. Its name is written over it, and the one you touched last is the one the Clip tab shows.
+- **The Clip tab** has it all as sliders with numbers you can type: Orbit, Height, Distance,
+  Lens (in millimetres: 24 is wide, 85 is close and flat), Pan, Tilt, Roll and Shake (a
+  hand-held wobble); buttons for ready-made angles (Front, ¾, Side, Behind, High, Top, Low);
+  **See everything**, which moves the camera back until the whole shot is in the picture,
+  **Reset camera**, and **Clear move**, which takes a camera's move away and leaves it as it
+  stands at the playhead, so you can frame the shot afresh; and under **In the shot** the
+  list of stand-ins: add a person, vehicle, creature, box, ball, tree, wall or building, name
+  it, give it a color, place, turn and size it.
+  **Tip** and **Lean** tilt it forward or to the side: a ball that rolls, a lid that opens,
+  someone ducking out of the way.
+- **Anything else is built for you.** An AI that works in the editor can put together an
+  object of its own from boxes, balls, cylinders and cones: a chest with a lid, a rock arch, a
+  cliff, a bridge. It is then one thing in the list like the others: you drag it, turn it,
+  size it, color it and animate it, and you can ask the AI to change how it is built.
+- **A move is keyframes,** like everything else: press ◇ beside Orbit at the start of the clip,
+  go to the end, change Orbit, and the camera travels between the two. The same for a
+  stand-in's place. The diamonds on the clip and the Curves panel work on them as usual.
+- **Light:** at "flat" every stand-in is exactly its one color, which a video model reads
+  best. Turn Light up for a sun and shadows when you want to judge the shot yourself. The
+  lines on the ground are one metre apart, so you can see how far things move.
+- **Grey box:** tick **Grey box** under "Look of the shot" and the whole shot is drawn in
+  greys, lit, with no outlines and no lines on the ground. Pick a stand-in and tick **Keeps
+  its color in the grey box** for the few things your prompt names by color (the person, the
+  thing the shot is about). Use it when the video model also gets pictures of how things
+  should look: the grey clip then says only where things are, how big, and how the camera
+  moves, and there is nothing in it for the model to copy the look from. In the prompt, say
+  that the grey video is only for position and camera, say what each colored shape stands for,
+  and list the grey shapes among the things that must not appear. Flat colors (grey box off)
+  suit a model that gets the clip alone.
+- **Keep stand-ins plain.** A model that repaints your clip keeps every shape in it: a rock
+  built from a ball and a box comes back as a rock with a box in it. Give a stand-in the
+  outline of the real thing and no detail the real thing does not have.
+- **Hand it on:** select the clip, press **/** to put In and Out around it, and export. An AI
+  that works in the editor can build and change shots with the same controls, and can tell
+  you where each stand-in shows in the picture.
+
+- **A whole short** is a row of 3D shots, one clip for each shot of your storyboard: a wide
+  one, a close one, the next. Ask an AI that works in the editor for the story shot by shot
+  and it builds the set once, puts it in every shot, and gives each shot its own camera and
+  action. Export one shot at a time as the reference for a video model, or the whole row to
+  see whether the story works.
+
+Not in this first version: bringing in your own 3D models, building an object from parts by
+hand (that is done through an AI or a command), and arms and legs that move during a shot: a
+figure can be built in a pose, and then moves, turns and leans as a whole.
+
+## A film that came as one file: cut it into its shots
+
+A video that was edited somewhere else, or that a video model made in one go from your previz,
+arrives as one long clip with its cuts already in it. To move a shot, shorten one or drop one,
+each shot has to be a clip of its own first.
+
+**Right-click the clip → Cut at scene changes.** The editor looks through the clip's picture,
+finds where it cuts, and cuts the clip there, with its sound. A moment later the one clip is a row
+of clips, one for each shot.
+
+- **Nothing moves and nothing is lost.** The pieces lie end to end and play exactly what the one
+  clip played. Each piece starts on the first frame of its shot, so no piece begins with a frame
+  of the shot before it.
+- **One undo** puts the clip back together.
+- **What it finds:** hard cuts. A shot with a lot going on (running, a shaking camera, dust) stays
+  one clip. A dissolve from one shot into the next is not a cut and is not found: split there by
+  hand.
+- **A clip of one shot** is left as it is, and the line at the bottom of the window says so.
+- It follows the clip as it is on the timeline: a trimmed clip is only cut inside what it uses,
+  and a clip that plays faster or slower is cut where its cuts play.
+- An AI that works in the editor can look harder or less hard ("high" or "low" instead of the
+  usual setting) when a film's cuts are faint or it found too many.
+
+Not for pictures, titles, 3D shots, freeze frames, a sequence inside another, or a clip that
+plays backwards (switch that off, cut, and switch it on again for the pieces).
+
 ## Keyframes (animating over time)
 
 A keyframe says "at this moment, this setting has this value". With two or more, the editor moves
@@ -1527,7 +1617,7 @@ closes a menu.
 
 | Right-click on | You get |
 |---|---|
-| **A clip** | Cut, Copy, Paste here, Split here (where the mouse is, not at the playhead), Delete, Ripple delete, Turn off / back on, Rename, **In and Out around this clip**, Unlink picture and sound, Cross dissolve at its start, Freeze frame here, Speed (half, normal, double), Reset color and effects, Take the mask off, **Make a sequence from these clips**, Open this sequence, **Show in Media** (finds the clip's file in the Media tab), Show its settings. |
+| **A clip** | Cut, Copy, Paste here, Split here (where the mouse is, not at the playhead), **Cut at scene changes**, Delete, Ripple delete, Turn off / back on, Rename, **In and Out around this clip**, Unlink picture and sound, Cross dissolve at its start, Freeze frame here, Speed (half, normal, double), Reset color and effects, Take the mask off, **Make a sequence from these clips**, Open this sequence, **Show in Media** (finds the clip's file in the Media tab), Show its settings. |
 | **An empty spot on a track** | Paste here, Paste here and make room for it, Add a marker / title / adjustment layer here, **Close this gap**, Select everything on the track, Move the playhead here. |
 | **A track name** | Add a video or audio track, Hide / Mute, Lock, Select everything on it, Remove it (when it is empty). |
 | **A marker** | Go to it, Name and colour, Delete. |

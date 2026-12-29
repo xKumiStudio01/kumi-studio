@@ -66,6 +66,10 @@ ffmpeg-static  (the small package that carries ffmpeg.exe)
 React 19 and React DOM, with its Scheduler  (draw the editor's window)
   Copyright (c) Meta Platforms, Inc. and affiliates. MIT licence. React LICENSE.txt
 
+three.js  (draws 3D shots; it is part of the editor's own script files, not a file of its own)
+  Copyright (c) 2010-2026 three.js authors. MIT licence. three.js LICENSE.txt
+  https://github.com/mrdoob/three.js
+
 whisper.cpp and the Whisper "small.en" speech model  (speech to text; only if the folder
 resources\tools\whisper is in this copy)
   whisper.cpp: MIT licence. whisper.cpp LICENSE.txt

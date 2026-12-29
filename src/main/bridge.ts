@@ -228,6 +228,23 @@ function describeAction(name: string, a: any): string {
       return `Put the style "${a?.name}" on ${a?.kind === 'captions' ? 'the captions' : 'a title'}`
     case 'deleteStyle':
       return `Removed the saved style "${a?.name}"`
+    case 'addScene':
+      return `Added a 3D shot${a?.name ? ` "${a.name}"` : ''}${a?.time !== undefined ? ` at ${secs(a.time)}` : ''}${Array.isArray(a?.subjects) ? ` with ${a.subjects.length} thing${a.subjects.length === 1 ? '' : 's'} in it` : ''}`
+    case 'setScene':
+      return `Changed the look of a 3D shot (${Object.keys(a || {}).filter((k) => k !== 'id' && k !== 'ids').join(', ')})`
+    case 'setCamera':
+      if (a?.still && Object.keys(a).every((k) => ['id', 'ids', 'time', 'still'].includes(k))) return `Took a 3D shot's camera move away`
+      return `Moved a 3D shot's camera (${Object.keys(a || {}).filter((k) => !['id', 'ids', 'time', 'key', 'live'].includes(k)).join(', ')})${a?.key ? ', with a keyframe' : ''}`
+    case 'setCameraPath':
+      return `Gave a 3D shot's camera a move through ${Array.isArray(a?.points) ? a.points.length : 0} moments`
+    case 'addSubject':
+      return `Put ${a?.name ? `"${a.name}"` : `a ${a?.color ? `${a.color} ` : ''}${Array.isArray(a?.parts) ? 'object' : a?.kind || 'person'}`} into a 3D shot${Array.isArray(a?.parts) ? `, built from ${a.parts.length} part${a.parts.length === 1 ? '' : 's'}` : ''}`
+    case 'setSubject':
+      return `Changed "${a?.subject}" in a 3D shot (${Object.keys(a || {}).filter((k) => !['id', 'ids', 'subject', 'time', 'key', 'live'].includes(k)).join(', ')})`
+    case 'setSubjectPath':
+      return `Gave "${a?.subject}" a way through a 3D shot (${Array.isArray(a?.points) ? a.points.length : 0} moments)`
+    case 'removeSubject':
+      return `Took "${a?.subject}" out of a 3D shot`
     case 'addShape':
       return `Added a shape${a?.preset ? ` ("${a.preset}")` : a?.style?.type ? ` (${a.style.type})` : ''}${a?.time !== undefined ? ` at ${secs(a.time)}` : ''}`
     case 'setShape':
@@ -466,7 +483,7 @@ export function startBridge(getWin: () => BrowserWindow | null, onNotes: () => v
         const r = await js(win, `window.__vedit.safeRun(${JSON.stringify(String(name))}, ${JSON.stringify(args ?? null)})`)
         if (!r.ok) return send(400, { error: r.error })
         const result = r.result
-        if (!['seek', 'select', 'play', 'pause', 'toggle', 'answerQuestion', 'showDialog', 'reloadFromDisk', 'getCaptions', 'getTranscript', 'listStyles', 'listTemplates', 'getMixer', 'listMixPresets', 'showMixer', 'noiseStatus', 'proxyStatus', 'showCurves', 'getPlayers', 'listSequences', 'listBlendModes', 'listMotionPresets', 'listShapePresets', 'getKeyframes', 'selectAll', 'measureLoudness', 'measureMix', 'getLevels', 'listMarkers', 'openSource', 'setTool', 'setTargets', 'shuttle', 'listShortcuts', 'listExportPresets', 'setSnap', 'listTransitions', 'listLuts', 'stabilizeStatus', 'getLuts', 'listGuides', 'setGuides', 'searchMedia', 'listVersions', 'compareVersion'].includes(name) && !args?.dryRun) {
+        if (!['seek', 'select', 'play', 'pause', 'toggle', 'answerQuestion', 'showDialog', 'reloadFromDisk', 'getCaptions', 'getTranscript', 'listStyles', 'listTemplates', 'getMixer', 'listMixPresets', 'showMixer', 'noiseStatus', 'proxyStatus', 'showCurves', 'getPlayers', 'listSequences', 'listBlendModes', 'listMotionPresets', 'listShapePresets', 'getScene', 'listSceneKinds', 'getKeyframes', 'selectAll', 'measureLoudness', 'measureMix', 'getLevels', 'listMarkers', 'openSource', 'setTool', 'setTargets', 'shuttle', 'listShortcuts', 'listExportPresets', 'setSnap', 'listTransitions', 'listLuts', 'stabilizeStatus', 'getLuts', 'listGuides', 'setGuides', 'searchMedia', 'listVersions', 'compareVersion'].includes(name) && !args?.dryRun) {
           log(win, 'action', describeAction(String(name), args))
         }
         return send(200, { ok: true, result: result ?? null })

@@ -305,7 +305,11 @@ export interface Key {
 // What can be animated: where the picture sits (x, y: its centre, 0..1 of the frame), its size
 // (video: 1 = fits the frame; text: 1 = its own size), how solid it is (0..1), and a sound's volume.
 // Shapes can also turn (rotation, degrees) and change width and height (w, h: 0..1 of the frame).
-export type KeyProp = 'x' | 'y' | 'scale' | 'opacity' | 'volume' | 'rotation' | 'w' | 'h' | 'speed' | MaskKeyProp
+export type KeyProp = 'x' | 'y' | 'scale' | 'opacity' | 'volume' | 'rotation' | 'w' | 'h' | 'speed' | MaskKeyProp | SceneKeyProp
+// a 3D shot: its camera ("cam.orbit", "cam.lens" ...) and each of its subjects ("s1.x", "s1.turn" ...) have
+// keyframes under names with a dot in them (see shared/scene.ts). Go through keyPropsOf(clip) for the
+// keyframe names a clip HAS: the plain list KEY_PROPS cannot hold these.
+export type SceneKeyProp = `${string}.${string}`
 // a mask that moves over time: its place, size, turn and soft edge can have keyframes like anything else
 export type MaskKeyProp = 'maskX' | 'maskY' | 'maskW' | 'maskH' | 'maskTurn' | 'maskSoft'
 
@@ -354,7 +358,7 @@ export const DEFAULT_SHAPE: ShapeProps = {
 }
 // Clips the editor draws itself (they have no media file).
 // (an adjustment layer has no media file either: its picture is everything on the tracks under it)
-export const isDrawn = (c: { kind?: string }): boolean => c.kind === 'text' || c.kind === 'shape' || c.kind === 'adjust'
+export const isDrawn = (c: { kind?: string }): boolean => c.kind === 'text' || c.kind === 'shape' || c.kind === 'adjust' || c.kind === 'scene'
 
 // An animated title: one of the motion presets (see motion-text.ts), with its colors.
 export interface TextAnim {
@@ -393,12 +397,13 @@ export interface Clip {
   linkId?: string // a video clip and its own audio share a linkId
   name?: string
   color?: ClipColor // color correction (video clips); missing = untouched
-  kind?: 'text' | 'shape' | 'adjust' // a clip without a media file: a title, a shape, or an adjustment layer
+  kind?: 'text' | 'shape' | 'adjust' | 'scene' // a clip without a media file: a title, a shape, an adjustment layer, or a 3D shot
   fx?: import('./fx').ClipFx // blur and sharpen (video, pictures and adjustment layers)
   adjust?: { amount: number } // an adjustment layer: its colour and effects go on everything under it; amount 0..1 = how strongly
   fromStyle?: string // an adjustment layer that is the color of a video style (its name); using another style takes its place (shared/video-styles.ts)
   text?: TextProps
   shape?: ShapeProps
+  scene?: import('./scene').SceneProps // a 3D shot (kind "scene"): a camera and stand-ins, drawn by the editor (shared/scene.ts)
   anim?: TextAnim // text clips: animate with a motion preset
   transform?: Transform // position / size / crop / opacity (video and picture clips)
   fadeIn?: number // seconds: the picture fades in from nothing, the sound from silence

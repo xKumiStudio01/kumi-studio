@@ -199,7 +199,7 @@ export async function lutFilesFor(project: Project, dir: string, range?: ExportR
     }
     const m = media.get(c.mediaId)
     let deep = false
-    if (m && !m.sequenceId && m.kind !== 'audio' && c.kind !== 'adjust' && c.kind !== 'text' && c.kind !== 'shape') deep = (await mediaWeight(m.path)).bits > 8
+    if (m && !m.sequenceId && m.kind !== 'audio' && c.kind !== 'adjust' && c.kind !== 'text' && c.kind !== 'shape' && c.kind !== 'scene') deep = (await mediaWeight(m.path)).bits > 8
     if (files.length) out.set(c.id, { files, deep })
   }
   if (missing.size) {

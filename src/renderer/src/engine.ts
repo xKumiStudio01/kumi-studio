@@ -1,5 +1,7 @@
 // Playback + preview compositor. Draws the timeline at the playhead onto a canvas:
 // video tracks bottom (V1) to top, each clip fit inside the frame (same rule as export).
+import { drawScene } from './scene3d'
+import { sceneAt } from '../../shared/scene'
 import { Clip, clipEnd, isDrawn, Project, projectDuration, sourceAt, speedAt, Track } from '../../shared/project'
 import { audibleTracks, masterGain, trackGain } from '../../shared/mixer'
 import { channelMatrix, ClipChannels, MONO_GAIN } from '../../shared/audio'
@@ -943,13 +945,16 @@ class Engine {
       const alpha = fadeFactor(c, blend, t, false) * (place ? place.opacity : 1)
       if (alpha <= 0) return
       const mask = maskAt(c, t) // (where the mask is at this moment, if it moves)
-      if (c.kind === 'shape' || c.kind === 'text') {
+      if (c.kind === 'shape' || c.kind === 'text' || c.kind === 'scene') {
         // with a mask (measured on the whole frame), a title or shape is drawn on a sheet of its own and cut to it
         const sheet = mask ? this.sheets(W, H, depth)[7] : null
         const to = sheet ? sheet.getContext('2d')! : ctx
         if (sheet) to.clearRect(0, 0, W, H)
         to.globalAlpha = alpha
-        if (c.kind === 'shape') {
+        if (c.kind === 'scene') {
+          // a 3D shot: drawn by three.js as it is at this moment, and laid on the picture like any other
+          if (c.scene) to.drawImage(drawScene(W, H, sceneAt(c, t), t - c.start), 0, 0, W, H)
+        } else if (c.kind === 'shape') {
           if (c.shape) drawShape(to, W, H, c.keys ? shapeAt(c, t) : c.shape)
         } else if (c.text) {
           // an animated title is drawn on a see-through sheet of its own, then laid on the picture (as the export does)

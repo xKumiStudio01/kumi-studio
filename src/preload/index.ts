@@ -94,6 +94,7 @@ const api = {
   measureFile: (file: string, start: number, duration: number, channels?: string | null): Promise<{ lufs: number | null; peak: number | null; range?: number; sides?: [number | null, number | null] }> =>
     ipcRenderer.invoke('audio:measureFile', file, start, duration, channels || null),
   audioChannels: (file: string): Promise<number> => ipcRenderer.invoke('audio:channels', file),
+  sceneChanges: (file: string, start: number, length: number): Promise<[number, number][]> => ipcRenderer.invoke('scenes:changes', file, start, length),
   mediaWeight: (file: string): Promise<import('../shared/proxy').MediaWeight> => ipcRenderer.invoke('media:weight', file),
   makeProxy: (file: string): Promise<string> => ipcRenderer.invoke('media:proxy', file),
   onProxyProgress: (cb: (p: { file: string; fraction: number }) => void) => {

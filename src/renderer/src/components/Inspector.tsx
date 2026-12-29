@@ -19,6 +19,9 @@ import { hasSpeedRamp as hasRamp_, speedAt as speedAt_ } from '../../../shared/p
 import { setSpeedRamp as setRamp_ } from '../actions'
 import { openSequence } from '../actions'
 import { SectionHead } from './Section'
+import { isSceneKeyProp, sceneKeyLabel, sceneKeyOf } from '../../../shared/scene'
+import { withCameraAt, withSubjectAt } from '../ops'
+import { ScenePanel } from './ScenePanel'
 
 const SLIDERS: { key: keyof ClipColor; label: string; min: number; max: number }[] = [
   { key: 'contrast', label: 'Contrast', min: 0.5, max: 2 },
@@ -99,6 +102,8 @@ export function KeyButtons({ clip, ids, prop }: { clip: Clip; ids: string[]; pro
 }
 
 export const KEY_LABEL: Record<KeyProp, string> = { scale: 'Size', x: 'Left / right', y: 'Up / down', opacity: 'Opacity', volume: 'Volume', rotation: 'Turn', w: 'Width', h: 'Height', maskX: 'Mask left / right', maskY: 'Mask up / down', maskW: 'Mask width', maskH: 'Mask height', maskTurn: 'Mask turn', maskSoft: 'Mask soft edge', speed: 'Speed' }
+// (a 3D shot's camera and subjects have names of their own: shared/scene.ts)
+export const keyLabel = (prop: KeyProp, clip?: Clip): string => (isSceneKeyProp(prop) ? sceneKeyLabel(clip?.scene, prop) : KEY_LABEL[prop])
 // One line per animated property: how its move runs, and a button to take the animation off.
 export function KeysBlock({ clip, ids, props }: { clip: Clip; ids: string[]; props: KeyProp[] }) {
   const { time } = usePlayhead()
@@ -113,7 +118,7 @@ export function KeysBlock({ clip, ids, props }: { clip: Clip; ids: string[]; pro
         return (
           <div className="insp-row" key={prop}>
             <span title={`${keys.length} keyframe${keys.length > 1 ? 's' : ''}`}>
-              {KEY_LABEL[prop]} ◆{keys.length}
+              {keyLabel(prop, clip)} ◆{keys.length}
             </span>
             <select
               value={from.ease || 'linear'}
@@ -145,6 +150,13 @@ function keepAndClear(clip: Clip, ids: string[], prop: KeyProp, time: number): v
   const set = new Set(ids)
   let next = withKeys(getState().project, set, prop, () => undefined)
   if (prop === 'speed') return void commit(next) // (the clip goes back to its plain, even speed)
+  if (isSceneKeyProp(prop)) {
+    // a 3D shot: the camera or the subject stays where it is at the playhead
+    const what = sceneKeyOf(clip.scene, prop)
+    if (what && 'cam' in what) next = withCameraAt(next, clip.id, { [what.cam]: now }, time)
+    else if (what) next = withSubjectAt(next, clip.id, what.subject.id, { [what.field]: now }, time)
+    return void commit(next)
+  }
   if (isMaskProp_(prop)) {
     const pose = maskAt_(clip, time)
     if (clip.mask?.shape === 'path' && pose?.points && prop !== 'maskSoft' && prop !== 'maskTurn') {
@@ -322,6 +334,7 @@ export function Inspector() {
   const clips = project.clips.filter((c) => selection.includes(c.id) && video.has(c.trackId))
   const texts = clips.filter((c) => c.kind === 'text' && c.text)
   const shapes = clips.filter((c) => c.kind === 'shape' && c.shape)
+  const scenes = clips.filter((c) => c.kind === 'scene' && c.scene)
   const pictures = clips.filter((c) => !isDrawn(c))
 
   const begin = () => {
@@ -380,7 +393,7 @@ export function Inspector() {
           className="clip-name-input"
           key={f0.id}
           defaultValue={f0.name || ''}
-          placeholder={project.media.find((m) => m.id === f0.mediaId)?.name || (f0.kind === 'text' ? 'Title' : f0.kind === 'shape' ? 'Shape' : 'Clip')}
+          placeholder={project.media.find((m) => m.id === f0.mediaId)?.name || (f0.kind === 'text' ? 'Title' : f0.kind === 'shape' ? 'Shape' : f0.kind === 'scene' ? '3D shot' : 'Clip')}
           title="What the clip is called on the timeline. Empty = the name of its file."
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           onBlur={(e) => e.target.value.trim() !== (f0.name || '') && renameClip({ id: f0.id, name: e.target.value })}
@@ -649,6 +662,17 @@ export function Inspector() {
       </div>
     )
   }
+
+  // ---------- a 3D shot ----------
+  if (scenes.length)
+    return (
+      <div className="inspector">
+        <ScenePanel clip={scenes[0]} />
+        {fadesBlock}
+        <BlendControls clip={scenes[0]} ids={[scenes[0].id]} />
+        <MaskControls clip={scenes[0]} ids={[scenes[0].id]} frame />
+      </div>
+    )
 
   // ---------- a shape ----------
   if (shapes.length) {

@@ -42,6 +42,18 @@ const MOUSE: { title: string; rows: [keys: string, what: string][] }[] = [
     ]
   },
   {
+    title: 'A 3D shot, with the mouse in the picture',
+    rows: [
+      ['Double-click the picture', 'Select the 3D shot under the playhead. From then on the mouse works on it'],
+      ['Drag the picture', 'The camera goes around what it looks at, and higher or lower'],
+      ['Shift + drag the picture', 'Move what the camera looks at'],
+      ['Mouse wheel over the picture', 'The camera comes closer or goes further away'],
+      ['Drag something in the shot', 'Move it over the ground. It is then the one the Clip tab shows'],
+      ['Alt + drag something', 'Turn it'],
+      ['Shift + drag something', 'Lift it off the ground or lower it']
+    ]
+  },
+  {
     title: 'Source monitor, with the mouse',
     rows: [
       ['Double-click a file in Media', 'Open it in the Source monitor'],

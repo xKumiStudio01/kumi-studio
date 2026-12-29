@@ -138,7 +138,7 @@ export function timelineXml(p: Project, o: TimelineXmlOptions = {}): { xml: stri
   const blends = clipBlends(p)
 
   // ---- which clips go along ----
-  const left = { titles: 0, shapes: 0, adjust: 0, nested: 0, freezes: 0, missing: 0 }
+  const left = { titles: 0, shapes: 0, scenes: 0, adjust: 0, nested: 0, freezes: 0, missing: 0 }
   const drop = (k: keyof typeof left): null => {
     left[k]++
     return null
@@ -146,6 +146,7 @@ export function timelineXml(p: Project, o: TimelineXmlOptions = {}): { xml: stri
   const usable = (c: Clip): MediaItem | null => {
     if (c.kind === 'text') return drop('titles')
     if (c.kind === 'shape') return drop('shapes')
+    if (c.kind === 'scene') return drop('scenes')
     if (c.kind === 'adjust') return drop('adjust')
     const m = media.get(c.mediaId)
     if (!m) return drop('missing')
@@ -480,6 +481,7 @@ export function timelineXml(p: Project, o: TimelineXmlOptions = {}): { xml: stri
   const say = (n: number, one: string, many: string) => n && out.push(n === 1 ? one : many.replace('#', String(n)))
   say(left.titles, '1 title is not in the file. Make it again there.', '# titles are not in the file. Make them again there.')
   say(left.shapes, '1 shape is not in the file.', '# shapes are not in the file.')
+  say(left.scenes, '1 3D shot is not in the file. Export it as a video first and use that.', '# 3D shots are not in the file. Export them as videos first and use those.')
   say(left.adjust, '1 adjustment layer is not in the file.', '# adjustment layers are not in the file.')
   say(
     left.nested,

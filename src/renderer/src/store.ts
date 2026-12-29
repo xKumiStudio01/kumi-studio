@@ -69,6 +69,7 @@ export interface EditorState {
   linked: boolean // linked selection: clicking a clip also takes the clips linked to it (its own sound)
   moveClip: string | null // the video / picture clip whose box is shown in the viewer for dragging (double-click it there)
   maskEdit: string | null // the clip whose mask can be dragged in the viewer ("Move in picture" in the Clip tab)
+  sceneSubject: string | null // a 3D shot: the subject picked in the Clip tab or in the picture (its id)
   curves: boolean // the Curves panel is open (above the timeline)
   cleanTick: number // goes up whenever a noise-reduction job moves on (see clean.ts)
   proxyTick: number // the same for the lighter copies of heavy footage (see proxy.ts)
@@ -158,6 +159,7 @@ let state: EditorState = {
   linked: true,
   moveClip: null,
   maskEdit: null,
+  sceneSubject: null,
   curves: false,
   cleanTick: 0,
   proxyTick: 0,

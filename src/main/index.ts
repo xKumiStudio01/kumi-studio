@@ -16,6 +16,7 @@ import { packageProject } from './package'
 import { cancelExport, runExport } from './export'
 import { cardNames, pretendCards } from './encoders'
 import { audioChannels, measureFile, measureMix } from './loudness'
+import { sceneChanges } from './scenes'
 import { ensureClean } from './clean'
 import { ensureProxy, mediaWeight, stopProxies } from './proxy'
 import { ensureStable, stopStable } from './stabilize'
@@ -527,6 +528,8 @@ function registerIpc(): void {
   // how loud a piece of a file is, and how loud the whole mix would export
   ipcMain.handle('audio:measureFile', (_e, file: string, start: number, duration: number, channels?: string | null) => measureFile(file, start, duration, channels))
   ipcMain.handle('audio:channels', (_e, file: string) => audioChannels(file))
+  // how much the picture changes from frame to frame over a stretch of a file (for "Cut at scene changes")
+  ipcMain.handle('scenes:changes', (_e, file: string, start: number, length: number) => sceneChanges(file, start, length))
   // heavy footage: how heavy a file is to edit with, and its lighter copy ("proxy") for the preview
   ipcMain.handle('media:weight', (_e, file: string) => mediaWeight(file))
   ipcMain.handle('media:proxy', (_e, file: string) => ensureProxy(file, (fraction) => win?.webContents.send('media:proxyProgress', { file, fraction })))

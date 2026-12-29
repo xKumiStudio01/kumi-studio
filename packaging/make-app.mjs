@@ -225,6 +225,7 @@ fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(lic, 'LICENSE (this editor
 fs.copyFileSync(path.join(mods, 'ffmpeg-static', 'ffmpeg.exe.LICENSE'), path.join(lic, 'FFmpeg LICENSE (GPL v3).txt'))
 fs.copyFileSync(path.join(mods, 'ffmpeg-static', 'ffmpeg.exe.README'), path.join(lic, 'FFmpeg build README.txt'))
 fs.copyFileSync(path.join(mods, 'react', 'LICENSE'), path.join(lic, 'React LICENSE.txt'))
+fs.copyFileSync(path.join(mods, 'three', 'LICENSE'), path.join(lic, 'three.js LICENSE.txt'))
 // the speech engine's two licence texts (kept in packaging/licenses, so nothing is fetched here); a copy
 // that carries the engine is not made without them
 if (speech)

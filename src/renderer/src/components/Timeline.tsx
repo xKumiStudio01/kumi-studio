@@ -21,6 +21,7 @@ import { reverseJob } from '../reverse'
 import { mirrorOf } from '../../../shared/reverse'
 import { fitZoom, SLIDER_MAX, sliderOf, ZOOM_MAX, ZOOM_MIN, zoomIn, zoomOfSlider, zoomOut, zoomTo } from '../zoom'
 import { setCaptions } from '../actions'
+import { addScene } from '../actions'
 
 const HEADER_W = 132
 const RULER_H = 28
@@ -726,6 +727,19 @@ export function Timeline() {
         <button className="tool" data-key={hintFor('addMarker', userKeys) || undefined} title={`Add a marker at the playhead${hintFor('addMarker', userKeys) ? ` (${hintFor('addMarker', userKeys)})` : ''}. Click a marker to name it; ${hintFor('nextMarker', userKeys) || 'Next marker'} and ${hintFor('prevMarker', userKeys) || 'Previous marker'} jump to the next and the one before.`} onClick={() => addMarker()}>
           + Marker
         </button>
+        <button
+          className="tool add-shot"
+          title="Add a 3D shot at the playhead: a small scene with a camera and stand-ins, to work a shot out before it is filmed or generated. Export it and give the clip to a video model as the reference."
+          onClick={() => {
+            try {
+              addScene({})
+            } catch (e) {
+              setState({ status: String((e as Error).message) })
+            }
+          }}
+        >
+          + 3D shot
+        </button>
         <button className={snapOn ? 'tool on' : 'tool'} data-key={hintFor('snap', userKeys) || undefined} title={`Snapping${hintFor('snap', userKeys) ? ` (${hintFor('snap', userKeys)})` : ''}: while you drag, clips and edges click onto cuts, the playhead and markers. Hold Alt to let go of it for one drag.`} onClick={() => setSnap()}>
           Snap
         </button>
@@ -1088,7 +1102,7 @@ export function Timeline() {
                         key={c.id}
                         className={`clip k-${c.kind || m?.kind || 'none'} t-${t.kind} ${selSet.has(c.id) ? 'sel' : ''} ${off ? 'offline' : ''} ${c.off ? 'off' : ''}`}
                         style={{ left: c.start * zoom, width: Math.max(2, c.duration * zoom) }}
-                        title={`${c.kind === 'text' ? 'Text' : c.kind === 'shape' ? c.shape?.name || 'Shape' : c.kind === 'adjust' ? 'Adjustment layer: its color and effects go on everything under it' : m?.name || 'missing'}\nIn ${formatTC(c.in, project.settings.fps)}  Dur ${formatTC(c.duration, project.settings.fps)}${c.color ? '\nColor corrected (see the Clip tab)' : ''}`}
+                        title={`${c.kind === 'text' ? 'Text' : c.kind === 'shape' ? c.shape?.name || 'Shape' : c.kind === 'scene' ? `3D shot${c.scene?.subjects.length ? `: ${c.scene.subjects.length} in it` : ''}. Its export is the reference clip for a video model.` : c.kind === 'adjust' ? 'Adjustment layer: its color and effects go on everything under it' : m?.name || 'missing'}\nIn ${formatTC(c.in, project.settings.fps)}  Dur ${formatTC(c.duration, project.settings.fps)}${c.color ? '\nColor corrected (see the Clip tab)' : ''}`}
                         onDoubleClick={() => setState({ sideTab: 'clip' })}
                         onMouseDown={(e) => {
                           if (e.button === 0) onClipDown(e, c)
@@ -1153,7 +1167,7 @@ export function Timeline() {
                           {c.denoise && t.kind === 'audio' ? '✧ less noise  ' : ''}
                           {c.stabilize && t.kind === 'video' && !c.freeze ? (stableJob(c, m)?.status === 'ready' ? '≈ steadied  ' : stableJob(c, m)?.status === 'failed' ? '≈ not steadied  ' : '≈ steadying…  ') : ''}
                           {t.kind === 'video' && showLight && m?.proxy && proxyJob(m.path)?.status === 'ready' ? '▸ lighter copy  ' : ''}
-                          {c.kind === 'text' ? `T  ${c.anim ? `▸${c.anim.preset}  ` : ''}${c.text?.text.split('\n').join(' ') || ''}` : c.kind === 'shape' ? `◼  ${c.shape?.name || 'Shape'}` : c.kind === 'adjust' ? `◐  ${c.name || 'Adjustment layer'}` : `${m?.sequenceId ? '▣  ' : ''}${c.name || m?.name || ''}`}
+                          {c.kind === 'text' ? `T  ${c.anim ? `▸${c.anim.preset}  ` : ''}${c.text?.text.split('\n').join(' ') || ''}` : c.kind === 'shape' ? `◼  ${c.shape?.name || 'Shape'}` : c.kind === 'scene' ? `◈  ${c.name || c.scene?.name || '3D shot'}` : c.kind === 'adjust' ? `◐  ${c.name || 'Adjustment layer'}` : `${m?.sequenceId ? '▣  ' : ''}${c.name || m?.name || ''}`}
                         </span>
                       </div>
                     )

@@ -7,6 +7,7 @@ import { Clip, clipEnd, Ease, Key, KeyProp, MaskKeyProp, ShapeProps, TextProps, 
 import { NEUTRAL_TRANSFORM } from './motion'
 import type { ClipMask } from './mask'
 import { valueAt } from './ease'
+import { isSceneKeyProp, sceneBase, sceneKeyProps } from './scene'
 
 export const EASES: { id: Ease; name: string }[] = [
   { id: 'linear', name: 'Even' },
@@ -62,12 +63,23 @@ export const isMaskKeyProp = (p: string): p is MaskKeyProp => p in MASK_KEY_FIEL
 export const KEY_PROPS: KeyProp[] = ['x', 'y', 'scale', 'opacity', 'volume', 'rotation', 'w', 'h', 'speed', ...MASK_KEY_PROPS]
 // a mask that moves, grows, turns or softens over time
 export const hasMaskKeys = (c: Clip): boolean => !!c.keys && MASK_KEY_PROPS.some((p) => c.keys![p]?.length)
-export const hasKeys = (c: Clip, prop?: KeyProp): boolean => (prop ? !!c.keys?.[prop]?.length : !!c.keys && KEY_PROPS.some((p) => c.keys![p]?.length))
+// Every keyframe name a clip has: the plain ones in their usual order, then a 3D shot's own
+// (its camera first). USE THIS, not KEY_PROPS, to walk a clip's keyframes.
+export function keyPropsOf(c: { keys?: Clip['keys']; kind?: string }): KeyProp[] {
+  if (!c.keys) return []
+  const plain = KEY_PROPS.filter((p) => c.keys![p]?.length)
+  const dotted = sceneKeyProps(c as Clip).sort((a, b) => Number(b.startsWith('cam.')) - Number(a.startsWith('cam.')) || a.localeCompare(b)) as KeyProp[]
+  return dotted.length ? [...plain, ...dotted] : plain
+}
+// can this name have keyframes at all? (a plain one, or a 3D shot's dotted one)
+export const isKeyProp = (p: string): p is KeyProp => KEY_PROPS.includes(p as KeyProp) || isSceneKeyProp(p)
+export const hasKeys = (c: Clip, prop?: KeyProp): boolean => (prop ? !!c.keys?.[prop]?.length : keyPropsOf(c).length > 0)
 // keyframes that change the picture (as opposed to the sound)
 export const hasPictureKeys = (c: Clip): boolean => (['x', 'y', 'scale', 'opacity', 'rotation', 'w', 'h'] as KeyProp[]).some((p) => c.keys?.[p]?.length)
 
 // The plain (not animated) value of a property.
 export function baseValue(c: Clip, prop: KeyProp): number {
+  if (isSceneKeyProp(prop)) return sceneBase(c.scene, prop)
   if (isMaskKeyProp(prop)) {
     const f = MASK_KEY_FIELD[prop]
     return c.mask?.[f] ?? (f === 'rotation' || f === 'feather' ? 0 : 0.5)
@@ -192,7 +204,7 @@ type Keys = NonNullable<Clip['keys']>
 function mapKeys(keys: Clip['keys'], fn: (k: Key) => Key): Clip['keys'] {
   if (!keys) return keys
   const out: Keys = {}
-  for (const p of KEY_PROPS) if (keys[p]?.length) out[p] = keys[p]!.map(fn)
+  for (const p of keyPropsOf({ keys })) out[p] = keys[p]!.map(fn)
   return Object.keys(out).length ? out : undefined
 }
 // The clip's start moved by dt seconds of its own time (a trim of its left edge, or a split):
@@ -204,13 +216,13 @@ export const stretchKeys = (keys: Clip['keys'], factor: number): Clip['keys'] =>
 // Every keyframe time of a clip that falls inside it (for drawing them and for jumping between them).
 export function keyTimes(c: Clip): number[] {
   const set = new Set<number>()
-  for (const p of KEY_PROPS) for (const k of c.keys?.[p] || []) if (k.t >= -NEAR && k.t <= c.duration + NEAR) set.add(Math.round(k.t * 1000) / 1000)
+  for (const p of keyPropsOf(c)) for (const k of c.keys?.[p] || []) if (k.t >= -NEAR && k.t <= c.duration + NEAR) set.add(Math.round(k.t * 1000) / 1000)
   return [...set].sort((a, b) => a - b)
 }
 // The last moment (clip time) at which anything is still changing.
 export function lastKeyTime(c: Clip): number {
   let last = 0
-  for (const p of KEY_PROPS) for (const k of c.keys?.[p] || []) last = Math.max(last, k.t)
+  for (const p of keyPropsOf(c)) for (const k of c.keys?.[p] || []) last = Math.max(last, k.t)
   return last
 }
 export const insideClip = (c: Clip, t: number): boolean => t >= c.start - 1e-6 && t <= clipEnd(c) + 1e-6

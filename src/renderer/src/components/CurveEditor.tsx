@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { EASES, KEY_PROPS, keyNear, valueAt } from '../../../shared/keys'
+import { EASES, keyPropsOf, keyNear, valueAt } from '../../../shared/keys'
+import { isSceneKeyProp } from '../../../shared/scene'
 import { Clip, clipEnd, Ease, Key, KeyProp, Project } from '../../../shared/project'
-import { KEY_RANGE, removeKeyframe, setKeyEase, setKeyframe } from '../actions'
+import { keyRange, removeKeyframe, setKeyEase, setKeyframe } from '../actions'
 import { engine } from '../engine'
 import { withKeyMoved } from '../ops'
 import { commit, getState, setLive, setState, usePlayhead, useStore } from '../store'
 import { formatTC } from '../time'
-import { KEY_LABEL } from './Inspector'
+import { keyLabel } from './Inspector'
 
 // The Curves panel: every animated setting of the selected clip as a line over the clip's length.
 // A point is a keyframe: drag it sideways to change WHEN, up or down to change HOW MUCH. The shape
@@ -15,7 +16,18 @@ const COLORS = ['#ffd24a', '#56ccf2', '#6fcf97', '#eb5757', '#bb6bd9', '#f2994a'
 const H = 170 // the graph's height
 const PAD = 14 // room above and below the lines
 // how a value is written for people
+// a 3D shot's dotted names ("cam.orbit", "s1.turn"): what they count in
+const sceneUnit = (prop: KeyProp): '°' | 'mm' | 'm' | '' | null => {
+  if (!isSceneKeyProp(prop)) return null
+  const f = prop.slice(prop.indexOf('.') + 1)
+  if (f === 'lens') return 'mm'
+  if (f === 'size') return ''
+  return prop.startsWith('cam.') ? (f === 'dist' || f === 'x' || f === 'y' || f === 'z' ? 'm' : '°') : f === 'turn' ? '°' : 'm'
+}
 function show(prop: KeyProp, v: number): string {
+  const unit = sceneUnit(prop)
+  if (unit === '') return `${Math.round(v * 100)}%`
+  if (unit) return unit === 'm' ? `${Math.round(v * 100) / 100} m` : `${Math.round(v * 10) / 10}${unit === 'mm' ? ' mm' : '°'}`
   if (prop === 'rotation' || prop === 'maskTurn') return `${Math.round(v)}°`
   if (prop === 'maskSoft') return v.toFixed(1)
   return `${Math.round(v * 100)}%`
@@ -26,7 +38,8 @@ function spanOf(prop: KeyProp, keys: Key[]): [number, number] {
   let lo = Math.min(...keys.map((k) => k.v))
   let hi = Math.max(...keys.map((k) => k.v))
   if (hi - lo < 1e-6) {
-    const room = prop === 'rotation' || prop === 'maskTurn' ? 45 : prop === 'maskSoft' ? 5 : Math.max(0.25, Math.abs(lo) * 0.5)
+    const unit = sceneUnit(prop)
+    const room = unit === '°' ? 45 : unit === 'mm' ? 20 : unit === 'm' ? 2 : prop === 'rotation' || prop === 'maskTurn' ? 45 : prop === 'maskSoft' ? 5 : Math.max(0.25, Math.abs(lo) * 0.5)
     lo -= room
     hi += room
   } else {
@@ -60,8 +73,9 @@ export function CurveEditor() {
 
   // the clip whose curves show: the first selected one that has keyframes (else the first selected)
   const chosen = project.clips.filter((c) => selection.includes(c.id))
-  const clip: Clip | undefined = chosen.find((c) => c.keys && KEY_PROPS.some((p) => c.keys![p]?.length)) || chosen[0]
-  const props = clip ? KEY_PROPS.filter((p) => clip.keys?.[p]?.length) : []
+  const clip: Clip | undefined = chosen.find((c) => keyPropsOf(c).length) || chosen[0]
+  const props = clip ? keyPropsOf(clip) : []
+  const colorOf = (p: KeyProp) => COLORS[Math.max(0, props.indexOf(p)) % COLORS.length]
   const fps = project.settings.fps
   const front = active && props.includes(active) ? active : props[0]
   const close = (
@@ -124,7 +138,7 @@ export function CurveEditor() {
     frozen.current = { ...spans }
     const x0 = e.clientX
     const y0 = e.clientY
-    const [min, max] = KEY_RANGE[prop]
+    const [min, max] = keyRange(prop)
     let moved = false
     const mm = (ev: MouseEvent) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return
@@ -154,12 +168,12 @@ export function CurveEditor() {
     <div className="curve-editor">
       <div className="curve-head">
         <span className="curve-title">Curves</span>
-        <span className="muted">{clip.kind === 'text' ? 'Title' : clip.kind === 'shape' ? clip.shape?.name || 'Shape' : clip.kind === 'adjust' ? clip.name || 'Adjustment layer' : clip.name || project.media.find((m) => m.id === clip.mediaId)?.name || 'Clip'}</span>
+        <span className="muted">{clip.kind === 'text' ? 'Title' : clip.kind === 'scene' ? clip.name || clip.scene?.name || '3D shot' : clip.kind === 'shape' ? clip.shape?.name || 'Shape' : clip.kind === 'adjust' ? clip.name || 'Adjustment layer' : clip.name || project.media.find((m) => m.id === clip.mediaId)?.name || 'Clip'}</span>
         <span className="grow" />
         {picked && pickedKey ? (
           <>
             <span className="muted small">
-              {KEY_LABEL[picked.prop]} at {formatTC(clip.start + pickedKey.t, fps)}: {show(picked.prop, pickedKey.v)}
+              {keyLabel(picked.prop, clip)} at {formatTC(clip.start + pickedKey.t, fps)}: {show(picked.prop, pickedKey.v)}
             </span>
             <select
               className="curve-ease"
@@ -192,8 +206,8 @@ export function CurveEditor() {
         <div className="curve-list">
           {props.map((p) => (
             <button key={p} className={`curve-prop ${p === front ? 'on' : ''}`} onClick={() => setActive(p)} title="Bring this line to the front">
-              <span className="swatch" style={{ background: COLORS[KEY_PROPS.indexOf(p) % COLORS.length] }} />
-              {KEY_LABEL[p]}
+              <span className="swatch" style={{ background: colorOf(p) }} />
+              {keyLabel(p, clip)}
               <span className="count">◆{clip.keys![p]!.length}</span>
             </button>
           ))}
@@ -226,7 +240,7 @@ export function CurveEditor() {
             <line className="curve-grid" x1={0} y1={H / 2} x2={width} y2={H / 2} />
             {[...props.filter((p) => p !== front), front!].map((p) => {
               const keys = clip.keys![p]!
-              const color = COLORS[KEY_PROPS.indexOf(p) % COLORS.length]
+              const color = colorOf(p)
               const steps = Math.max(40, Math.min(400, Math.round(width / 3)))
               const pts: string[] = []
               for (let i = 0; i <= steps; i++) {
@@ -248,7 +262,7 @@ export function CurveEditor() {
                       style={{ fill: color }}
                       onMouseDown={(e) => onPointDown(e, p, k)}
                     >
-                      <title>{`${KEY_LABEL[p]} · ${formatTC(clip.start + k.t, fps)} · ${show(p, k.v)}`}</title>
+                      <title>{`${keyLabel(p, clip)} · ${formatTC(clip.start + k.t, fps)} · ${show(p, k.v)}`}</title>
                     </rect>
                   ))}
                 </g>

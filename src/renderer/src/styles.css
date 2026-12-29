@@ -568,6 +568,27 @@ button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 
 /* shape clips */
 .clip.t-video.k-shape { background: var(--shape); }
+
+/* 3D shots (shared/scene.ts): the clip, the names over the picture, and the Clip tab's list of what is in the shot */
+.clip.t-video.k-scene { background: repeating-linear-gradient(90deg, #2f7f86 0 22px, #2a747b 22px 44px); }
+.viewer-overlay.on-shot { cursor: grab; }
+.viewer-overlay.on-shot:active { cursor: grabbing; }
+.scene-name { fill: #fff; font-size: 12px; font-weight: 600; paint-order: stroke; stroke: #000a; stroke-width: 3px; pointer-events: none; user-select: none; }
+.scene-name.on { fill: var(--note); font-size: 13px; }
+.scene-says { margin: 2px 0 6px; }
+.scene-angles { gap: 4px; }
+.scene-cam-buttons { gap: 6px; margin-top: 2px; }
+.scene-own { margin: 2px 0 6px; }
+.scene-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.scene-subject { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; }
+.scene-subject.on { border-color: var(--accent); color: var(--accent); }
+.scene-subject.hidden { opacity: 0.5; }
+.scene-subject .swatch { width: 11px; height: 11px; border-radius: 2px; flex: none; border: 1px solid #0006; }
+.scene-one { border-left: 2px solid var(--line); padding-left: 8px; margin: 4px 0 8px; }
+.scene-colors { gap: 3px; }
+.scene-colors input[type='color'] { margin-right: 4px; }
+.swatch-btn { width: 16px; height: 16px; min-width: 0; padding: 0; border-radius: 3px; border: 1px solid #0008; }
+.swatch-btn.on { outline: 2px solid var(--accent); outline-offset: 1px; }
 .split-button > button:only-child { border-radius: 5px; }
 
 /* sound: level meters, the volume line on audio clips */
