@@ -41,6 +41,13 @@ learns that the other needs goes in here, in the section it belongs to, before t
 - ONE TEST RUN AT A TIME. The test copy is port 3276 with one data folder: two runs at once
   break each other, and a build during a run breaks the run (see "Testing the editor itself").
   `%TEMP%/vedit-tests/test-pid.txt` existing with a live process means a run is going.
+  THE TEST COPY'S DATA FOLDER IS NOT THE SAME FOLDER FOR EVERY AI (2026-12-31): a run started
+  from an ordinary terminal writes the real `%APPDATA%\<name>\test-3276`, a run started from
+  inside a packaged desktop app writes that app's private copy laid over it, and a file the
+  second one deletes shows through again from the first. styles-test failed its first check
+  that way ("ready-made looks are there from the start" listed a saved look) with nothing
+  wrong in the editor: the look was in the real folder's styles.json from the other AI's run.
+  When a suite finds data it deleted, look at the real folder from an ordinary terminal.
 - ONE EDITOR, WHICHEVER CHAT TALKS TO IT. Both of you reach the owner's open editor on port
   3275 through the same `vedit` tools. Look at which project is open before every step that
   writes or exports (see "TWO CHATS, ONE EDITOR" under 3D shots), and say what you do with
@@ -64,8 +71,8 @@ learns that the other needs goes in here, in the section it belongs to, before t
 
 Start with
 the 3D shot section below for the units and dotted keys. The guide's Camera movement section
-covers operating a shot by hand. A packaged copy includes Guide/Sunset Junction.vedit made
-by packaging/camera-example.mjs. Work on a copy of that example.
+covers operating a shot by hand. A packaged copy holds no example project, and none is put
+into make-app, the READ ME texts or the guide unless the owner asks for it.
 
 - Read getScene {id,time}, movementInfo, getCameraPose and getCameraPresets. Settings and
   validation are in shared/camera-settings.ts. Prefer a stable subject id. Example calls to

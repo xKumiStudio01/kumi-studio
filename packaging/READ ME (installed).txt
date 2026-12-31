@@ -7,8 +7,8 @@ TO START
   left that ticked in the setup program. No internet is needed.
 
 TRY THE CAMERA
-  Open "Guide\Sunset Junction.vedit" in this folder. It uses only built-in shapes.
-  Use Save As to keep your own copy. Select a shot, then Clip > Camera Movement.
+  Click "+ 3D shot" above the timeline: it adds a small scene with a camera, no files
+  needed. Select the shot, then Clip > Camera Movement.
   Camera presets are kept on this PC. A shot carries its own copy of its settings.
 
 WHAT IT KEEPS, AND WHERE

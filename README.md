@@ -978,12 +978,6 @@ The name on the right tells you which rig is active. **Standard** plays the came
 drawn. Choose **Reset movement** to return to Standard and keep the underlying keys.
 **Clear move** removes the camera keys and the rig. **Reset camera** starts over.
 
-<!-- packaged
-Try **Open → Guide → Sunset Junction.vedit** in the program folder. Its eight shots use only
-built-in shapes, so there are no files to find. Use **Save As** in Documents before editing
-the example. Try the side tracking shot, then the last shot to see the camera settle.
--->
-
 **Follow a stand-in**
 
 1. Pick **Character follow** under Preset and choose a Target. Use **Follow position** to

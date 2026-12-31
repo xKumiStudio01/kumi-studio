@@ -22,7 +22,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cameraExample } from './camera-example.mjs'
 import { exeLook, setExeLook } from './exe-resources.mjs'
 import { FFMPEG_SOURCE, SOURCE_FILE, sourceProblem } from './get-ffmpeg-source.mjs'
 
@@ -250,7 +249,7 @@ if (/Start Kumi Studio\.cmd|make-app/.test(guide)) fail('the guide for the packa
 if (!guide.includes('{HOME}')) fail('the guide for the packaged copy no longer says where the editor lives ({HOME} in a "packaged" part of README.md).')
 fs.mkdirSync(path.join(APP, 'Guide'), { recursive: true })
 fs.writeFileSync(path.join(APP, 'Guide', 'Guide.md'), guide.replace(/\{HOME\}/g, HOME))
-fs.writeFileSync(path.join(APP, 'Guide', 'Sunset Junction.vedit'), JSON.stringify(cameraExample(), null, 2) + '\n')
+// No example project goes along: a copy holds the guide and its pictures, nothing to open.
 // Only the pictures the guide SHOWS go along. A picture the guide does not show
 // does not belong in docs/ at all (working pictures live in private/), and is never copied.
 const shown = [...new Set([...guide.matchAll(/\bdocs\/([\w.-]+\.(?:png|jpe?g|gif))/g)].map((m) => m[1]))]
