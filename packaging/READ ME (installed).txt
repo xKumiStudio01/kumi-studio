@@ -6,6 +6,11 @@ TO START
   The Start menu: type "{NAME}". Or double-click a project file (it ends in .vedit), if you
   left that ticked in the setup program. No internet is needed.
 
+TRY THE CAMERA
+  Open "Guide\Sunset Junction.vedit" in this folder. It uses only built-in shapes.
+  Use Save As to keep your own copy. Select a shot, then Clip > Camera Movement.
+  Camera presets are kept on this PC. A shot carries its own copy of its settings.
+
 WHAT IT KEEPS, AND WHERE
   - Your projects are files ending in .vedit, wherever you save them. Your footage is never
     moved, changed or deleted; a project only remembers where the files are.

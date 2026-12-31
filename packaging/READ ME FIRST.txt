@@ -19,6 +19,11 @@ IF WINDOWS SHOWS A BLUE BOX: "Windows protected your PC"
   If a smaller window ("Open File - Security Warning") then asks on every start whether you
   want to run the file: untick "Always ask before opening this file" once and click "Run".
 
+TRY THE CAMERA
+  Open "Guide\Sunset Junction.vedit" in this folder. It uses only built-in shapes.
+  Use Save As to keep your own copy. Select a shot, then Clip > Camera Movement.
+  Camera presets are kept on this PC. A shot carries its own copy of its settings.
+
 WHAT IT KEEPS, AND WHERE
   - Your projects are files ending in .vedit, wherever you save them. Your footage is never
     moved, changed or deleted; a project only remembers where the files are.

@@ -576,6 +576,23 @@ button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .scene-name { fill: #fff; font-size: 12px; font-weight: 600; paint-order: stroke; stroke: #000a; stroke-width: 3px; pointer-events: none; user-select: none; }
 .scene-name.on { fill: var(--note); font-size: 13px; }
 .scene-says { margin: 2px 0 6px; }
+.camera-movement { margin: 8px 0; padding: 8px; background: var(--well); border-radius: 5px; border: 1px solid var(--line); }
+.camera-movement summary { color: var(--accent); font-size: 12px; cursor: pointer; padding: 4px 0; }
+.camera-movement summary b { float: right; font-weight: 500; }
+.camera-movement p { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 6px 0; }
+.camera-movement [role=alert], .camera-stop { color: #ff927d; }
+.camera-movement details { border-top: 1px solid var(--line); padding: 4px 0; }
+.camera-movement .slider { grid-template-columns: 89px minmax(24px,1fr) 53px; gap: 4px; font-size: 12px; }
+.camera-movement .slider input { min-width: 0; }
+.camera-check { display: flex; gap: 5px; align-items: center; margin: 6px 0; }
+.camera-movement input[type=number] { width: 76px; }
+.camera-movement input, .camera-movement select { max-width: 100%; }
+.camera-movement .insp-row { gap: 4px; }
+.camera-movement button { font-size: 12px; padding: 4px 7px; }
+.camera-record::before { content: '●'; margin-right: 4px; color: #ff8174; }
+.camera-map { width: 100%; background: #101721; border-radius: 4px; }
+.camera-map circle { cursor: pointer; }
+.camera-confirm { padding: 6px; border-left: 2px solid var(--note); }
 .scene-angles { gap: 4px; }
 .scene-cam-buttons { gap: 6px; margin-top: 2px; }
 .scene-own { margin: 2px 0 6px; }

@@ -1,7 +1,7 @@
 // Playback + preview compositor. Draws the timeline at the playhead onto a canvas:
 // video tracks bottom (V1) to top, each clip fit inside the frame (same rule as export).
-import { drawScene } from './scene3d'
-import { sceneAt } from '../../shared/scene'
+import { shotFrame } from './scene3d'
+import { monitorClip, recordingTick } from './camera-recording'
 import { Clip, clipEnd, isDrawn, Project, projectDuration, sourceAt, speedAt, Track } from '../../shared/project'
 import { audibleTracks, masterGain, trackGain } from '../../shared/mixer'
 import { channelMatrix, ClipChannels, MONO_GAIN } from '../../shared/audio'
@@ -547,6 +547,7 @@ class Engine {
         this.pause()
       } else setPlayhead({ time })
     }
+    recordingTick(time)
     // backwards is shown by stepping the picture, so the players themselves stay paused
     this.sync(project, time, getPlayhead().playing && this.rate > 0, new Set(offline))
     this.draw(project, time, new Set(offline))
@@ -953,7 +954,7 @@ class Engine {
         to.globalAlpha = alpha
         if (c.kind === 'scene') {
           // a 3D shot: drawn by three.js as it is at this moment, and laid on the picture like any other
-          if (c.scene) to.drawImage(drawScene(W, H, sceneAt(c, t), t - c.start), 0, 0, W, H)
+          if (c.scene) to.drawImage(shotFrame(W, H, monitorClip(c), t, project.settings.fps), 0, 0, W, H)
         } else if (c.kind === 'shape') {
           if (c.shape) drawShape(to, W, H, c.keys ? shapeAt(c, t) : c.shape)
         } else if (c.text) {

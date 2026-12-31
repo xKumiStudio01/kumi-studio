@@ -16,6 +16,7 @@
 // three.js) is handed the result. So a click in the picture, the labels over it, what an AI is told
 // about where a subject is on screen, and the tests all use the very camera the picture was drawn with.
 import type { Clip, Key } from './project'
+import { cinematicCamera, activeMovement } from './camera'
 import { valueAt } from './ease'
 
 export type SubjectKind = 'person' | 'vehicle' | 'creature' | 'box' | 'ball' | 'tree' | 'wall' | 'building' | 'custom'
@@ -49,6 +50,9 @@ export interface SceneCamera {
   z: number
 }
 export interface SceneProps {
+  movement?: import('./camera-settings').Movement
+  exposure?: import('./camera-settings').Movement // optics retained on a baked shot
+  baked?: true
   name?: string
   camera: SceneCamera
   subjects: SceneSubject[]
@@ -344,9 +348,9 @@ export function cleanSubject(raw: unknown, base: SceneSubject): SceneSubject {
 }
 export const MAX_SUBJECTS = 60
 // the next free id: "s1", "s2" ...
-export function newSubjectId(list: SceneSubject[]): string {
+export function newSubjectId(list: SceneSubject[], reserved?: string): string {
   let n = list.length + 1
-  while (list.some((s) => s.id === `s${n}`)) n++
+  while (reserved === `s${n}` || list.some((s) => s.id === `s${n}`)) n++
   return `s${n}`
 }
 export function cleanScene(raw: unknown, base: SceneProps = DEFAULT_SCENE): SceneProps {
@@ -412,11 +416,22 @@ export const sceneBase = (sc: SceneProps | undefined, prop: string): number => {
 export const sceneKeyProps = (c: Clip): string[] => (c.keys ? Object.keys(c.keys).filter((p) => isSceneKeyProp(p) && (c.keys as Record<string, Key[] | undefined>)[p]?.length) : [])
 export const hasSceneKeys = (c: Clip): boolean => sceneKeyProps(c).length > 0
 // does anything in the shot change over time? (keyframes, or a camera that shakes)
-export const sceneMoves = (c: Clip): boolean => hasSceneKeys(c) || (c.scene?.camera.shake || 0) > 0
+export function continuousScene(c: Clip): boolean {
+  if (c.scene?.exposure || c.scene?.camera.shake || c.keys?.['cam.shake']?.some(k => k.v > 0)) return true
+  const m = activeMovement(c.scene)
+  return !!m && !!(hasSceneKeys(c) || m.drift || m.travel || m.sweep || m.lift || m.dof || m.shutter)
+}
+export const sceneMoves = (c: Clip): boolean => hasSceneKeys(c) || continuousScene(c)
+export function sceneAt(c: Clip, t: number, aspect = 16 / 9): SceneProps {
+  const sc = authoredScene(c, t)
+  const m = activeMovement(sc)
+  if (!m) return sc
+  return { ...sc, camera: cinematicCamera.evaluate(c, sc, m, t - c.start, aspect) }
+}
 
 // The shot as it is at timeline time t, keyframes included. Without keyframes this is the clip's own
 // scene object, so nothing is worked out twice.
-export function sceneAt(c: Clip, t: number): SceneProps {
+export function authoredScene(c: Clip, t: number): SceneProps {
   const sc = c.scene!
   if (!hasSceneKeys(c)) return sc
   const keys = c.keys as Record<string, Key[] | undefined>

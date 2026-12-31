@@ -5,7 +5,8 @@
 import { useRef } from 'react'
 import { Clip, clipEnd, KeyProp, Project } from '../../../shared/project'
 import { keyPropsOf } from '../../../shared/keys'
-import { CAM_RANGE, camProp, cameraWords, colorName, DEFAULT_CAMERA, DEFAULT_SCENE, isSceneKeyProp, partsOf, SCENE_COLORS, sceneAt, SHOT_ANGLES, SUB_RANGE, SUBJECT_KINDS, subjectName, subProp, type CamField, type SceneProps, type SubField, type SubjectKind } from '../../../shared/scene'
+import { CameraMovement } from './CameraMovement'
+import { authoredScene, CAM_RANGE, camProp, cameraWords, colorName, DEFAULT_CAMERA, DEFAULT_SCENE, isSceneKeyProp, partsOf, SCENE_COLORS, SHOT_ANGLES, SUB_RANGE, SUBJECT_KINDS, subjectName, subProp, type CamField, type SceneProps, type SubField, type SubjectKind } from '../../../shared/scene'
 import { addSubject, removeSubject, setCamera, setScene, setSubject } from '../actions'
 import { withCameraAt, withScene, withSubjectAt } from '../ops'
 import { commit, getState, setLive, setState, usePlayhead, useStore } from '../store'
@@ -21,10 +22,10 @@ export function ScenePanel({ clip }: { clip: Clip }) {
   const before = useRef<Project | null>(null) // the project when a live change started, for one undo step
   // (the settings show the shot as it is at the playhead; off the clip, as it is at its nearer end)
   const at = Math.max(clip.start, Math.min(clipEnd(clip), time))
-  const sc = sceneAt(clip, at)
+  const sc = authoredScene(clip, at)
   const cam = sc.camera
   // does the camera move in this shot? (any keyframe on one of its settings)
-  const camMoves = Object.entries(clip.keys || {}).some(([k, v]) => k.startsWith('cam.') && (v as unknown[] | undefined)?.length)
+  const camMoves = !!clip.scene?.movement || Object.entries(clip.keys || {}).some(([k, v]) => k.startsWith('cam.') && (v as unknown[] | undefined)?.length)
   const ids = [clip.id]
   const one = new Set(ids)
   const begin = () => {
@@ -134,6 +135,7 @@ export function ScenePanel({ clip }: { clip: Clip }) {
           Clear move
         </button>
       </div>
+      <CameraMovement key={clip.id} clip={clip} at={at} />
       {camSlider('orbit', 'Orbit', -180, 180, 1, deg, 'Around what it looks at: 0° from the front, 90° from the right, 180° from behind. Double-click to reset.')}
       {camSlider('rise', 'Height', -20, 89, 0.5, deg, 'How high the camera is: 0° level with what it looks at, 90° straight down on it. Below 0° it looks up from the ground.')}
       {camSlider('dist', 'Distance', 0.5, 40, 0.1, metres, 'How far the camera is from what it looks at.')}

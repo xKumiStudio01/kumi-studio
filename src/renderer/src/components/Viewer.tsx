@@ -7,7 +7,8 @@ import { placement } from '../../../shared/motion'
 import { propAt, shapeAt, textAt as textNow, transformAt } from '../../../shared/keys'
 import { shapeBounds } from '../shapes'
 import { withCameraAt, withLinks, withMask, withMaskAt, withPlace, withSubjectAt } from '../ops'
-import { cameraPose, groundUnder, projectPoint, sceneAt, subjectName, subjectTop, subjectUnder } from '../../../shared/scene'
+import { grab as grabCamera, currentTake, monitorClip, operate, recording, useTake } from '../camera-recording'
+import { authoredScene, cameraPose, groundUnder, projectPoint, sceneAt, subjectName, subjectTop, subjectUnder } from '../../../shared/scene'
 import { maskAt, maskPointToBase } from '../../../shared/keys'
 import { cleanPoints, maskOutline, MAX_MASK_POINTS, simplifyPath } from '../../../shared/mask'
 import { commit, getState, noAi, setLive, setState, usePlayhead, useStore } from '../store'
@@ -66,6 +67,7 @@ export function Viewer() {
   draftRef.current = draft
   const activeMonitor = useStore((s) => s.activeMonitor)
   const { time, playing } = usePlayhead()
+  const take = useTake()
   const settings = project.settings
   const duration = projectDuration(project)
   const inPoint = project.inPoint ?? null
@@ -135,9 +137,10 @@ export function Viewer() {
       const cv = canvasRef.current?.getBoundingClientRect()
       if (!st.noteMode && !e.ctrlKey && !st.programView && shotNow && cv && e.clientX >= cv.left && e.clientX <= cv.right && e.clientY >= cv.top && e.clientY <= cv.bottom) {
         e.preventDefault()
-        if (!wheelFrom.current) wheelFrom.current = st.project
         const dist = Math.round(shotNow.dist * Math.exp(Math.max(-0.4, Math.min(0.4, e.deltaY * 0.0015))) * 100) / 100
         shotNow.dist = dist
+        if (operate(shotNow.id, {dist}) || currentTake()) return
+        if (!wheelFrom.current) wheelFrom.current = st.project
         setLive(withCameraAt(st.project, shotNow.id, { dist }, shotNow.time))
         // (one undo step for the whole turn of the wheel: taken a moment after it stops)
         window.clearTimeout(wheelTimer.current)
@@ -283,7 +286,8 @@ export function Viewer() {
     .map((t) => project.clips.find((c) => c.trackId === t.id && c.kind === 'scene' && !!c.scene && !c.off && time >= c.start && time < clipEnd(c)))
     .filter((c): c is Clip => !!c)
   const shot = noteMode || maskEdit || maskDraw ? undefined : shotsHere.find((c) => selection.includes(c.id))
-  const shotScene = shot ? sceneAt(shot, time) : null
+  const shotScene = shot ? sceneAt(monitorClip(shot), time, W/H) : null
+  const controls = shot ? authoredScene(monitorClip(shot),time).camera : null
   const shotPose = shot && shotScene ? cameraPose(shotScene.camera, W / H, time - shot.start) : null
   // (the names over the picture: where the top of each subject is, as the camera sees it)
   const shotNames =
@@ -293,7 +297,7 @@ export function Viewer() {
           .map((s) => ({ s, at: projectPoint(shotPose, subjectTop(s)) }))
           .filter((x): x is { s: (typeof shotScene.subjects)[number]; at: { u: number; v: number; depth: number } } => !!x.at && x.at.u > -0.05 && x.at.u < 1.05 && x.at.v > -0.05 && x.at.v < 1.05)
       : []
-  shotRef.current = shot && shotScene ? { id: shot.id, dist: shotScene.camera.dist, time } : null
+  shotRef.current = shot && shotScene ? { id: shot.id, dist: controls!.dist, time } : null
   useEffect(() => {
     if (sceneSubject && !shotsHere.some((c) => selection.includes(c.id) && c.scene!.subjects.some((s) => s.id === sceneSubject))) setState({ sceneSubject: null })
   }, [sceneSubject, selection, shotsHere.map((c) => c.id).join()])
@@ -303,13 +307,16 @@ export function Viewer() {
     const u0 = (e.clientX - r.left) / r.width
     const v0 = (e.clientY - r.top) / r.height
     if (textAt(u0, v0)) return false // (a title lying over the shot is still clicked as a title)
-    engine.pause()
-    const hit = subjectUnder(shotScene, shotPose, u0, v0)
+    const live = recording(shot.id)
+    if (take && !live) return true
+    if (!live) engine.pause()
+    const hit = live ? null : subjectUnder(shotScene, shotPose, u0, v0)
     const before = getState().project
     const at = time
     const x0 = e.clientX
     const y0 = e.clientY
-    const cam = shotScene.camera
+    const cam = controls!
+    if (live) grabCamera(shot.id, e.shiftKey ? ['x','y','z'] : ['orbit','rise'])
     let moved = false
     if (hit && hit.id !== sceneSubject) setState({ sceneSubject: hit.id, sideTab: 'clip' })
     const r2 = (v: number) => Math.round(v * 100) / 100
@@ -334,13 +341,18 @@ export function Viewer() {
         // the scene is taken hold of and pulled: what the camera looks at goes the other way
         const k = (cam.dist * 2 * shotPose.tanH) / r.width
         const to = [0, 1, 2].map((i) => r2([cam.x, cam.y, cam.z][i] - shotPose.r[i] * dx * k + shotPose.u[i] * dy * k))
-        return setLive(withCameraAt(before, shot.id, { x: to[0], y: to[1], z: to[2] }, at))
+        const patch = {x:to[0], y:to[1], z:to[2]}
+        if (live) return void operate(shot.id,patch)
+        return setLive(withCameraAt(before, shot.id, patch, at))
       }
-      setLive(withCameraAt(before, shot.id, { orbit: Math.round((cam.orbit - dx * 0.4) * 10) / 10, rise: Math.round(Math.max(-20, Math.min(89, cam.rise + dy * 0.3)) * 10) / 10 }, at))
+      const patch = { orbit: Math.round((cam.orbit - dx * 0.4) * 10) / 10, rise: Math.round(Math.max(-20, Math.min(89, cam.rise + dy * 0.3)) * 10) / 10 }
+      if (live) return void operate(shot.id,patch)
+      setLive(withCameraAt(before, shot.id, patch, at))
     }
     const mu = () => {
       window.removeEventListener('mousemove', mm)
       window.removeEventListener('mouseup', mu)
+      if (live) return
       if (getState().project !== before) commit(getState().project, before)
       else if (!moved && !hit && getState().sceneSubject) setState({ sceneSubject: null }) // a click beside everything lets go of the subject
     }
@@ -794,6 +806,7 @@ export function Viewer() {
             onDoubleClick={onOverlayDouble}
           >
             <svg width="100%" height="100%">
+              {take && <text x={14} y={26} fill={take.review ? '#d2e9ff' : '#ff7269'} stroke='#171c28' strokeWidth={3} paintOrder="stroke" fontSize={15} fontWeight={700}>{take.review ? 'REVIEW TAKE' : '● REC'}</text>}
               {!noteMode && <GuideLayer w={vbox.w} h={vbox.h} />}
               {!noteMode && here.map(({ n, i }) => <Ellipse key={n.id} area={n.area!} className="note-ring" label={String(i + 1)} />)}
               {noteMode && area && <Ellipse area={area} className="note-ring draft" />}

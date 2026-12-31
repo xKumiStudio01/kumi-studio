@@ -1195,10 +1195,10 @@ export function withoutCameraMove(src: Project, id: string, time: number): Proje
   const clip = src.clips.find((c) => c.id === id)
   if (!clip?.scene) return src
   const ids = new Set([id])
-  const now = sceneAt(clip, time).camera
+  const now = sceneAt(clip, time, src.settings.width / src.settings.height).camera
   let p = src
   for (const f of CAM_FIELDS) p = withKeys(p, ids, camProp(f), () => undefined)
-  return withScene(p, ids, (sc) => ({ ...sc, camera: cleanCamera(now, sc.camera) }))
+  return withScene(p, ids, (sc) => ({ ...sc, movement: undefined, exposure: undefined, baked: undefined, camera: { ...now } }))
 }
 // Take a subject out of a shot, with every keyframe it had.
 export function withoutSubject(src: Project, id: string, subject: string): Project {

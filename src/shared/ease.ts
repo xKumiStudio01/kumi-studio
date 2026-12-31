@@ -31,13 +31,14 @@ export function valueAt(keys: Key[] | undefined, t: number, fallback: number): n
   if (t <= keys[0].t) return keys[0].v
   const last = keys[keys.length - 1]
   if (t >= last.t) return last.v
-  for (let i = 0; i < keys.length - 1; i++) {
-    const a = keys[i]
-    const b = keys[i + 1]
-    if (t < b.t) {
-      const span = b.t - a.t
-      return span <= 0 ? b.v : a.v + (b.v - a.v) * easeAt(a.ease, (t - a.t) / span)
-    }
+  // Dense camera bakes can run to tens of thousands of samples.
+  let lo = 0, hi = keys.length - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >>> 1
+    if (keys[mid].t <= t) lo = mid
+    else hi = mid
   }
-  return last.v
+  const a = keys[lo], b = keys[hi]
+  const span = b.t - a.t
+  return span <= 0 ? b.v : a.v + (b.v - a.v) * easeAt(a.ease, (t - a.t) / span)
 }

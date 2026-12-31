@@ -235,6 +235,24 @@ function describeAction(name: string, a: any): string {
     case 'setCamera':
       if (a?.still && Object.keys(a).every((k) => ['id', 'ids', 'time', 'still'].includes(k))) return `Took a 3D shot's camera move away`
       return `Moved a 3D shot's camera (${Object.keys(a || {}).filter((k) => !['id', 'ids', 'time', 'key', 'live'].includes(k)).join(', ')})${a?.key ? ', with a keyframe' : ''}`
+    case 'bakeFollow':
+    case 'bakeCameraMovement':
+      return 'Baked the camera movement into editable keys'
+    case 'setCameraRig':
+    case 'setCameraMovement':
+    case 'setCameraFraming':
+    case 'setCameraSmoothing':
+    case 'setCameraTarget':
+    case 'followSubject':
+    case 'applyCameraPreset':
+      return 'Changed camera movement ' + (a?.rig || a?.name || a?.subject || '')
+    case 'clearCameraMovement': return 'Returned to the standard camera'
+    case 'startCameraRecording': return 'Started a camera take'
+    case 'stopCameraRecording': return 'Stopped the camera take'
+    case 'cancelCameraRecording': return 'Discarded the camera take'
+    case 'acceptCameraRecording': return 'Kept the camera take'
+    case 'saveCameraPreset': return 'Saved a camera preset'
+    case 'deleteCameraPreset': return 'Deleted a camera preset'
     case 'setCameraPath':
       return `Gave a 3D shot's camera a move through ${Array.isArray(a?.points) ? a.points.length : 0} moments`
     case 'addSubject':
@@ -483,7 +501,7 @@ export function startBridge(getWin: () => BrowserWindow | null, onNotes: () => v
         const r = await js(win, `window.__vedit.safeRun(${JSON.stringify(String(name))}, ${JSON.stringify(args ?? null)})`)
         if (!r.ok) return send(400, { error: r.error })
         const result = r.result
-        if (!['seek', 'select', 'play', 'pause', 'toggle', 'answerQuestion', 'showDialog', 'reloadFromDisk', 'getCaptions', 'getTranscript', 'listStyles', 'listTemplates', 'getMixer', 'listMixPresets', 'showMixer', 'noiseStatus', 'proxyStatus', 'showCurves', 'getPlayers', 'listSequences', 'listBlendModes', 'listMotionPresets', 'listShapePresets', 'getScene', 'listSceneKinds', 'getKeyframes', 'selectAll', 'measureLoudness', 'measureMix', 'getLevels', 'listMarkers', 'openSource', 'setTool', 'setTargets', 'shuttle', 'listShortcuts', 'listExportPresets', 'setSnap', 'listTransitions', 'listLuts', 'stabilizeStatus', 'getLuts', 'listGuides', 'setGuides', 'searchMedia', 'listVersions', 'compareVersion'].includes(name) && !args?.dryRun) {
+        if (!['seek', 'select', 'play', 'pause', 'toggle', 'answerQuestion', 'showDialog', 'reloadFromDisk', 'getCaptions', 'getTranscript', 'listStyles', 'listTemplates', 'getMixer', 'listMixPresets', 'showMixer', 'noiseStatus', 'proxyStatus', 'showCurves', 'getPlayers', 'listSequences', 'listBlendModes', 'listMotionPresets', 'listShapePresets', 'getScene', 'getCameraPresets', 'getCameraRig', 'getCameraPose', 'listSceneKinds', 'getKeyframes', 'selectAll', 'measureLoudness', 'measureMix', 'getLevels', 'listMarkers', 'openSource', 'setTool', 'setTargets', 'shuttle', 'listShortcuts', 'listExportPresets', 'setSnap', 'listTransitions', 'listLuts', 'stabilizeStatus', 'getLuts', 'listGuides', 'setGuides', 'searchMedia', 'listVersions', 'compareVersion'].includes(name) && !args?.dryRun) {
           log(win, 'action', describeAction(String(name), args))
         }
         return send(200, { ok: true, result: result ?? null })

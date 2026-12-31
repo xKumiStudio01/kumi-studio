@@ -71,8 +71,10 @@ import { clipBlends, clipWindow, fillScale, NEUTRAL_TRANSFORM, sizeFacts } from 
 import { findPreset, MOTION_PRESETS, motionFrame, motionMoving } from './motion-text'
 import { isMaskKeyProp, MASK_KEY_FIELD, MASK_KEY_PROPS, baseValue, hasPictureKeys, KEY_PROPS, keyPropsOf, isKeyProp, keyNear, lastKeyTime, propAt, shapeAt, textAt, transformAt, withKey, withoutKey } from '../../shared/keys'
 import { findShapePreset, SHAPE_PRESETS, shapeFrame, shapeFrom } from './shapes'
-import { sceneFrame } from './scene3d'
-import { camProp, CAM_FIELDS, cameraPose, cameraWords, cleanCamera, cleanScene, cleanSubject, colorName, DEFAULT_CAMERA, DEFAULT_SCENE, findAngle, fitCamera, cleanParts, MAX_PARTS, partsOf as sceneParts, subjectSize, SHOT_ANGLES, isSceneKeyProp, MAX_SUBJECTS, newSubjectId, projectPoint, SCENE_COLORS, sceneAt, sceneKeyOf, sceneKeyRange, sceneMoves, SUB_FIELDS, SUBJECT_KINDS, subjectMiddle, subjectName, type CamField, type SceneCamera, type SceneProps, type SceneSubject, type SubField } from '../../shared/scene'
+import { cameraCommands, cameraInfo } from './camera-actions'
+import { monitorClip, watchTakes } from './camera-recording'
+import { sceneFrame, shotFrame } from './scene3d'
+import { authoredScene, continuousScene, camProp, CAM_FIELDS, cameraPose, cameraWords, cleanCamera, cleanScene, cleanSubject, colorName, DEFAULT_CAMERA, DEFAULT_SCENE, findAngle, fitCamera, cleanParts, MAX_PARTS, partsOf as sceneParts, subjectSize, SHOT_ANGLES, isSceneKeyProp, MAX_SUBJECTS, newSubjectId, projectPoint, SCENE_COLORS, sceneAt, sceneKeyOf, sceneKeyRange, sceneMoves, SUB_FIELDS, SUBJECT_KINDS, subjectMiddle, subjectName, type CamField, type SceneCamera, type SceneProps, type SceneSubject, type SubField } from '../../shared/scene'
 import { drawTextClip } from './text'
 import { addSceneClip, withScene, withCameraAt, withSubjectAt, withoutSubject, withoutCameraMove } from './ops'
 import { templateOf, withTemplate, withKeyMoved, withKeyTimeMoved, withSequenceFromClips, withBlend, withMask, addTextClip, cutRanges, deleteClips, editPoints, insertFreeze, withAnim, withFades, withFreezeLength, withSpeed, withTransform, moveClips, placeMedia, splitAt, trimClip, withClipColor, withLinks, withText, linkGroup, setFollowLinks, withLink, withoutLinks, withKeys, addShapeClip, withShape, placePiece, rippleTrim, rollEdit, slipClip, slideClip, withMarker, withoutMarker, copyOf, pasteClips, ClipboardData, withClipsOff, withClipName, addTrack, removeTrack, withFx, addAdjustClip, withAdjustAmount } from './ops'
@@ -3008,12 +3010,12 @@ export function setCamera(a: { id?: string; ids?: string[]; time?: number; key?:
   for (const c0 of shots) {
     const at = Math.max(c0.start, Math.min(clipEnd(c0), time))
     // (still: its keyframes go first, so everything named beside it is a plain setting)
-    if (a.still && CAM_FIELDS.some((f) => c0.keys?.[camProp(f)]?.length)) {
+    if (a.still && (c0.scene?.movement || c0.scene?.exposure || CAM_FIELDS.some((f) => c0.keys?.[camProp(f)]?.length))) {
       p = withoutCameraMove(p, c0.id, at)
       stopped++
     }
     const c = p.clips.find((x) => x.id === c0.id)!
-    const now = sceneAt(c, at)
+    const now = authoredScene(c, at)
     const patch = cameraPatch(a as Record<string, unknown>, now.camera)
     if (a.lookAt !== undefined) {
       const m = subjectMiddle(findSubject(now, a.lookAt))
@@ -3030,7 +3032,7 @@ export function setCamera(a: { id?: string; ids?: string[]; time?: number; key?:
     }
     if (!Object.keys(patch).length && !a.still) throw new Error('setCamera needs something to set: orbit, rise, dist, pan, tilt, roll, lens, shake, x, y, z, lookAt (a subject), angle, fit, still or reset.')
     if (Object.keys(patch).length) p = withCameraAt(p, c.id, patch, at, !!a.key)
-    if (c0 === shots[0]) shown = sceneAt(p.clips.find((x) => x.id === c.id)!, at).camera
+    if (c0 === shots[0]) shown = sceneAt(p.clips.find((x) => x.id === c.id)!, at, W/H).camera
   }
   if (a.still && !stopped && !a.reset && Object.keys(cameraPatch(a as Record<string, unknown>, shown)).length === 0 && !a.fit && a.lookAt === undefined) {
     status('The camera of this shot does not move: there was nothing to take away.')
@@ -3045,7 +3047,7 @@ function withPath(p: Project, c: Clip, fields: readonly string[], prop: (f: stri
   const ids = new Set([c.id])
   for (const f of fields) {
     const given = points.filter((q) => q[f] !== undefined)
-    if (!given.length && !replace) continue
+    if (!given.length && (!replace || prop(f).startsWith('cam.'))) continue
     p = withKeys(p, ids, prop(f), (clip, keys) => {
       let out: Key[] = replace ? [] : keys
       for (const q of given) {
@@ -3092,7 +3094,7 @@ export function addSubject(a: { id?: string; ids?: string[]; hidden?: boolean; k
   if (sc.subjects.length >= MAX_SUBJECTS) throw new Error(`A shot holds at most ${MAX_SUBJECTS} subjects.`)
   if (a.kind !== undefined && !SUBJECT_KINDS.some((k) => k.id === String(a.kind).toLowerCase())) throw new Error(`No stand-in called "${a.kind}". There are: ${SUBJECT_KINDS.map((k) => k.id).join(', ')}.`)
   checkParts(a.parts)
-  const sid = newSubjectId(sc.subjects)
+  const sid = newSubjectId(sc.subjects, sc.movement?.subject || sc.exposure?.subject)
   // (each new one gets the next clear colour nothing in the shot has yet)
   const free = SCENE_COLORS.slice(0, 8).find((col) => !sc.subjects.some((s) => s.color === col.hex)) || SCENE_COLORS[sc.subjects.length % 8]
   const { id: _i, ids: _d, ...rest } = a
@@ -3162,6 +3164,7 @@ export function getScene(a: { id?: string; time?: number } = {}): {
   end: number
   time: number
   camera: SceneCamera
+  movementInfo: ReturnType<typeof cameraInfo>
   cameraInWords: string
   look: { ground: string; sky: string; grid: boolean; shade: number; greyBox: boolean }
   subjects: { id: string; name: string; kind: string; color: string; colorName: string; x: number; y: number; z: number; turn: number; tip: number; lean: number; size: number; hidden: boolean; keepsColor: boolean; parts: number; metres: [number, number, number]; inPicture: { left: number; top: number; metresAway: number } | null }[]
@@ -3171,8 +3174,9 @@ export function getScene(a: { id?: string; time?: number } = {}): {
   const c = sceneTargets(a)[0]
   const ph = getPlayhead().time
   const time = a.time !== undefined ? Math.max(c.start, Math.min(clipEnd(c), Number(a.time))) : ph >= c.start && ph < clipEnd(c) ? ph : c.start
-  const sc = sceneAt(c, time)
   const { width: W, height: H } = getState().project.settings
+  const sc = sceneAt(monitorClip(c), time, W/H)
+  const info = cameraInfo(c,time)
   const pose = cameraPose(sc.camera, W / H, time - c.start)
   const subjects = sc.subjects.map((s) => {
     const at = projectPoint(pose, subjectMiddle(s))
@@ -3193,7 +3197,8 @@ export function getScene(a: { id?: string; time?: number } = {}): {
     const kept = subjects.filter((s) => s.keepsColor && !s.hidden)
     lines.push(`It is drawn as a grey box: greys, lit, no outlines. ${kept.length ? `In colour: ${kept.map((s) => `${s.name} (${s.colorName})`).join(', ')}.` : 'Nothing keeps its colour (setSubject {keep: true}).'}`)
   }
-  return { id: c.id, name, start: c.start, end: clipEnd(c), time: r3(time), camera: sc.camera, cameraInWords: cameraWords(sc.camera), look: { ground: sc.ground, sky: sc.sky, grid: sc.grid, shade: sc.shade, greyBox: !!sc.grey }, subjects, animated, text: lines.join('\n') }
+  if (info.procedural || info.baked) lines.push('Movement: ' + info.rig + (info.baked ? ' (baked)' : '') + ' ' + info.warning)
+  return { movementInfo:info, id: c.id, name, start: c.start, end: clipEnd(c), time: r3(time), camera: sc.camera, cameraInWords: cameraWords(sc.camera), look: { ground: sc.ground, sky: sc.sky, grid: sc.grid, shade: sc.shade, greyBox: !!sc.grey }, subjects, animated, text: lines.join('\n') }
 }
 void SHAPE_KEYS
 
@@ -3325,7 +3330,7 @@ export async function textImagesFor(project: Project, range: ExportRange | null 
   for (const c of project.clips) {
     if (hidden.has(c.trackId) || !drawn(c)) continue
     if (!animated.includes(c)) {
-      out[c.id] = c.kind === 'scene' ? sceneFrame(W, H, c.scene!).toDataURL('image/png') : c.kind === 'shape' ? shapeFrame(W, H, c.shape!).toDataURL('image/png') : renderTextPng(W, H, c.text!)
+      out[c.id] = c.kind === 'scene' ? sceneFrame(W, H, sceneAt(c,c.start,W/H)).toDataURL('image/png') : c.kind === 'shape' ? shapeFrame(W, H, c.shape!).toDataURL('image/png') : renderTextPng(W, H, c.text!)
       continue
     }
     const win = clipWindow(c, blends.get(c.id), R0, R1, fps)
@@ -3333,7 +3338,7 @@ export async function textImagesFor(project: Project, range: ExportRange | null 
     // A picture per frame while something moves (the preset coming in, playing out again at the end,
     // or keyframes running); while nothing moves, one picture stands for all those frames.
     // (a camera that shakes moves for the whole clip)
-    const lastKey = c.kind === 'scene' && (c.scene!.camera.shake || 0) > 0 ? Infinity : lastKeyTime(c)
+    const lastKey = c.kind === 'scene' && continuousScene(c) ? Infinity : lastKeyTime(c)
     const images: string[] = []
     const items: { image: number; frames: number }[] = []
     const frames = win.f1 - win.f0
@@ -3347,7 +3352,7 @@ export async function textImagesFor(project: Project, range: ExportRange | null 
         else items.push({ image: hold, frames: 1 })
         continue
       }
-      if (c.kind === 'scene') images.push(sceneFrame(W, H, sceneAt(c, c.start + local), local).toDataURL('image/png'))
+      if (c.kind === 'scene') images.push(shotFrame(W, H, c, c.start + local, fps).toDataURL('image/png'))
       else if (c.kind === 'shape') images.push(shapeFrame(W, H, shapeAt(c, c.start + local)).toDataURL('image/png'))
       else {
         const look = c.keys ? textAt(c, c.start + local) : c.text!
@@ -4564,7 +4569,9 @@ export async function deleteVersion(a: { id: string } | string): Promise<{ left:
   return { left: await window.api.deleteVersion(versionFile(), typeof a === 'string' ? a : a.id) }
 }
 
+watchTakes()
 export const commands: Record<string, (args?: any) => unknown> = {
+  ...cameraCommands(a=>sceneTargets(a)[0],(c,ref)=>findSubject(c.scene!,ref)),
   save: () => save(false),
   saveAs: () => save(true),
   open: (file?: string) => open(file),

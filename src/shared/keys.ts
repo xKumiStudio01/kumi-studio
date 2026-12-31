@@ -201,15 +201,15 @@ export const withoutKey = (keys: Key[] | undefined, t: number): Key[] => (keys |
 export const keyNear = (keys: Key[] | undefined, t: number): Key | undefined => (keys || []).find((k) => Math.abs(k.t - t) <= NEAR)
 
 type Keys = NonNullable<Clip['keys']>
-function mapKeys(keys: Clip['keys'], fn: (k: Key) => Key): Clip['keys'] {
+function mapKeys(keys: Clip['keys'], fn: (k: Key, prop: KeyProp) => Key): Clip['keys'] {
   if (!keys) return keys
   const out: Keys = {}
-  for (const p of keyPropsOf({ keys })) out[p] = keys[p]!.map(fn)
+  for (const p of keyPropsOf({ keys })) out[p] = keys[p]!.map(k => fn(k, p))
   return Object.keys(out).length ? out : undefined
 }
 // The clip's start moved by dt seconds of its own time (a trim of its left edge, or a split):
 // the keyframes stay on the same footage.
-export const shiftKeys = (keys: Clip['keys'], dt: number): Clip['keys'] => mapKeys(keys, (k) => ({ ...k, t: Math.round((k.t - dt) * 1000) / 1000 }))
+export const shiftKeys = (keys: Clip['keys'], dt: number): Clip['keys'] => mapKeys(keys, (k, p) => ({ ...k, t: isSceneKeyProp(p) ? k.t - dt : Math.round((k.t - dt) * 1000) / 1000 }))
 // The clip plays `factor` times as long (a speed change): the keyframes stretch with it.
 export const stretchKeys = (keys: Clip['keys'], factor: number): Clip['keys'] => mapKeys(keys, (k) => ({ ...k, t: Math.round(k.t * factor * 1000) / 1000 }))
 

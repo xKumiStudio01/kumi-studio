@@ -5,7 +5,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const SCR = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
-const server = spawn('node', [`${ROOT}/tools/vedit-mcp.mjs`], { stdio: ['pipe', 'pipe', 'inherit'] })
+const app = process.env.VEDIT_TEST_APP
+const tool = app ? path.join(path.dirname(app), 'resources/tools/vedit-mcp.mjs') : ROOT + '/tools/vedit-mcp.mjs'
+const server = spawn(app || process.execPath, [tool], {
+  stdio: ['pipe', 'pipe', 'inherit'],
+  env: app ? {...process.env, ELECTRON_RUN_AS_NODE:'1'} : process.env
+})
 let buf = ''
 const waiting = new Map()
 server.stdout.on('data', (d) => {

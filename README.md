@@ -13,10 +13,10 @@
 Cut, title, color and mix a video by hand. If you use Claude Code or Codex, it can work in the<br>
 same project with you: circle what you want changed, and every change it makes is one Undo away.
 
-<a href="../../releases/latest/download/Kumi.Studio.0.1.14.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.14, 642 MB, for Windows 10 and 11" width="360"></a>
+<a href="../../releases/latest/download/Kumi.Studio.0.1.15.Windows.zip"><img src="docs/download-button.svg" alt="Download for Windows: version 0.1.15, 642 MB, for Windows 10 and 11" width="360"></a>
 
 The button is a zip: unzip it and start. Would you rather have it installed, with the Start menu?<br>
-[The setup program](../../releases/latest/download/Kumi.Studio.0.1.14.Setup.exe) (641 MB) is the same editor.
+[The setup program](../../releases/latest/download/Kumi.Studio.0.1.15.Setup.exe) (641 MB) is the same editor.
 
 [What is in it](#what-is-in-it) · [The guide](#open-it) · [Build it from the source](#building-it-from-the-source) · [Free software (GPL 3)](#free-software-what-you-may-do-with-it)
 
@@ -970,6 +970,99 @@ video model, or the plan you film by. The flat colors are how you name things in
 Not in this first version: bringing in your own 3D models, building an object from parts by
 hand (that is done through an AI or a command), and arms and legs that move during a shot: a
 figure can be built in a pose, and then moves, turns and leans as a whole.
+
+### Camera movement
+
+Select a 3D shot. In **Clip → Camera**, open **Camera Movement** below the angle buttons.
+The name on the right tells you which rig is active. **Standard** plays the camera keys as
+drawn. Choose **Reset movement** to return to Standard and keep the underlying keys.
+**Clear move** removes the camera keys and the rig. **Reset camera** starts over.
+
+<!-- packaged
+Try **Open → Guide → Sunset Junction.vedit** in the program folder. Its eight shots use only
+built-in shapes, so there are no files to find. Use **Save As** in Documents before editing
+the example. Try the side tracking shot, then the last shot to see the camera settle.
+-->
+
+**Follow a stand-in**
+
+1. Pick **Character follow** under Preset and choose a Target. Use **Follow position** to
+   move with it, **Keep subject framed** to aim at it, or both. A tripod stays put and turns.
+   If the target is hidden or removed, choose a visible one to resume.
+2. Set **Orbit** to 0 for the marked Front, Behind, Left and Right bearings. The bearing
+   adds to Orbit. **Turn with subject** makes the offset rotate with the subject. Leave
+   it off to keep the camera on the same side of the street when the subject turns.
+3. Use **Distance** for the arm length. Adjust **Height offset** under **Response and
+   path** for eye level. Frame X and Y are fractions from the left and top. A larger Y
+   leaves more room above. Use Pan and Tilt to trim the aim by hand.
+4. **Response** in milliseconds controls how long it takes the body to catch up. Start
+   with 150 ms. Weight and Smoothing soften its changes of direction. Low Damping lets
+   it pass the stopping point a little. **Reaction** delays the input. **Look ahead**
+   projects recent subject motion forward in seconds. Try 0.1 s for a walking shot.
+   With Follow and framing both on, the lens aims at the live subject even as the body lags.
+
+**Choose a move**
+
+| Rig | What to try |
+| --- | --- |
+| Tripod | Key Pan and Tilt or choose a target. Position stays at the first camera point. |
+| Dolly | Key the target X, Y and Z to lay a rail. Push in or pull back with negative travel. Dolly zoom adjusts the lens with distance. |
+| Steadicam | Follow a walk with a little drift and smoothing. |
+| Handheld | Set drift, rhythm and variation for a repeatable operator movement. |
+| Shoulder camera | Use the walking rhythm and increase stabilisation for a steadier step. |
+| Drone | Set lift, travel and turn radius. Level the horizon to remove banking. |
+| FPV | Key a path through the set. Adjust speed and bank for faster turns. |
+| Crane / jib | Distance is the arm. Sweep and elevation swing it around the pivot. |
+| Vehicle mount | Pick the vehicle. Use a local offset and adjust the vibration. |
+| Orbit | Set Distance and a signed sweep in degrees. For a faster orbit increase the sweep over the same shot. |
+
+Click a value to type it. Double-click a movement slider to reset it. Under **Path from
+above**, click a white point and edit it with the usual camera controls. Add points at the
+playhead. The gold wedge shows viewing direction. The overview samples long paths and shows
+up to 100 key points. Use the timeline or Curves for the others. **Response and path** lets
+you use the original easing, straight XYZ segments or a curved rail through the keys. Even
+speed uses distance along that rail. Rail and turn limits stretch fast moves, so the last
+point can land beyond the end. Orbit accepts multiple turns. Pan and Roll take the short
+way around. Lens, orientation and position can have separate keys.
+
+**Avoid obstacles** shortens the arm when a building, wall, box, vehicle or custom object
+gets in the way. It uses boxes around objects. Leave it off for fly-throughs and for sets
+built as a single hollow object. Check tight corners by eye.
+
+**Record your own take**
+
+Set a range in timeline seconds under **Recording range and key reduction**, or use the
+whole clip. **Record movement** starts playback. Drag anywhere on the picture to orbit,
+Shift + drag to move the target and turn the wheel to change distance. **Stop recording**
+lets you review the take with Play. At the end of the range it stops for you. Set **Smooth
+take** and click **Reprocess** to try a smoother version. **Cancel take** discards it.
+**Accept take** writes keys for the controls you moved in that range. Undo restores the
+previous move. Accept before saving or exporting. An unrelated project edit cancels an
+unaccepted take. Duplicate the shot first to keep another version.
+
+**Bake movement** combines the rig with the current camera animation. It samples the shot
+at the sequence frame rate and asks before replacing the camera tracks, including Lens,
+Shake and the target. Subject keys stay independent. The rig switches off and the result
+is ordinary editable keys. Undo returns to the rig. The max error is per track, in metres,
+degrees or millimetres. Use zero for exact samples. For more than 36,000 frames, split
+the shot first. Splits and trims keep the original movement clock.
+
+**Save and manage presets** stores a recipe on this computer. Give it a new name to save
+a copy. Custom presets can be renamed or deleted. Copy the recipe text to share, or paste
+one under a new name and choose **Import recipe**. The shot keeps its own settings even
+if you delete the preset. Pick the subject for each new shot.
+
+**Optics and exposure** uses a 36 mm horizontal gate by default. Choose a focal length
+or key Lens. With depth of field on, set the starting and ending focus distances for a
+rack focus, or focus on your target. A low f-number gives more blur. Breathing varies
+the field of view with focus. Shutter angle controls blur during movement. More samples
+smooth the result and take longer to draw. The same count is used for preview and export.
+
+For a **sharp reference** leave depth of field off, set Shutter to zero and hide the
+metre lines under Look of the shot. Labels, path markers and the recording indicator are
+editor controls and stay out of the export. Select the shot, press **/** and export the
+In/Out range. Keep a copy in this version if you go back to an older editor. Older copies
+do not know about movement rigs.
 
 ## A film that came as one file: cut it into its shots
 

@@ -4,6 +4,107 @@ A desktop video editor (Electron + React + TypeScript) that a person and an agen
 Design and roadmap: `PLAN.md` (the working notes of whoever builds the editor: not part of the
 public source, see "What is public, and what stays on this PC").
 
+## Where things stand, and more than one AI on this editor (2026-12-31)
+
+Claude Code and Codex both work on this editor, in turns, for the same owner. Neither has the
+other's chat or memory: THIS FILE AND THE GIT HISTORY ARE WHAT BOTH KNOW. Whatever one of you
+learns that the other needs goes in here, in the section it belongs to, before the session ends.
+
+- START OF A SESSION: read this section, then `git log --oneline -15` and `git status`. On the
+  PC the editor is built on, also read `private/HANDOFF.md` (the owner's standing wishes, what
+  is going on outside the source, what was offered and turned down), `private/PATHS.md` (every
+  folder on that PC and what it is) and the end of `PLAN.md`.
+  Those are not in the public source: a fresh clone does not have them, and then the owner
+  is the one to ask.
+- WHERE IT STANDS: the published version is 0.1.15 (tag `v0.1.15`, three files on the Releases
+  page, the front page's button and links name it). `main` on GitHub is that commit. The
+  version line below is changed by whoever makes the next release, in the same commit.
+  The last things built, newest first, each with its own part further down: camera rigs and recording (0.1.15), "Cut at scene
+  changes" and 3D shots with the grey box (0.1.14); no black picture after Play, and a drag
+  the picture follows (0.1.13); `addOverlay` for effects made outside the editor (0.1.12);
+  rule 3 of "Three timing rules" (0.1.11).
+- OPEN, none of it started: see every "NOT BUILT" and "NOT DONE" in this file (search for
+  them). The ones the owner has talked about most: 3D shots with models of the owner's own,
+  limbs that move, a set shared between shots; a sensitivity setting and dissolves for "Cut at
+  scene changes"; the tools refusing by themselves when the open project changed under a chat;
+  the editor asking Windows for the stronger graphics card on a laptop with two; Mac.
+  None of these is a task until the owner asks for it.
+- DECIDED BY THE OWNER, not to be reopened: the name; the star icon; GPL-3.0-or-later; no paid
+  signing; the `.vedit` ending; NSIS used directly for the setup program; versions stay 0.1.x
+  and 1.0.0 is kept for a moment chosen on purpose; previz lives inside the editor on three.js;
+  the AI is optional everywhere and is not part of the name; Windows first.
+- ONE WRITER AT A TIME. Two AIs must not change the source in the same hours: the working
+  folder, the build in `out/` and the test copy are one of each. Before you change anything,
+  `git status` must be clean or the owner must have told you whose the open changes are. Do not
+  tidy up, revert or "finish" changes you did not make: ask. Leave the tree committed, or say
+  in `private/HANDOFF.md` exactly what is open and why, when you stop.
+- ONE TEST RUN AT A TIME. The test copy is port 3276 with one data folder: two runs at once
+  break each other, and a build during a run breaks the run (see "Testing the editor itself").
+  `%TEMP%/vedit-tests/test-pid.txt` existing with a live process means a run is going.
+- ONE EDITOR, WHICHEVER CHAT TALKS TO IT. Both of you reach the owner's open editor on port
+  3275 through the same `vedit` tools. Look at which project is open before every step that
+  writes or exports (see "TWO CHATS, ONE EDITOR" under 3D shots), and say what you do with
+  `say`: the AI panel is where the owner sees which of you did what.
+- NEVER, whoever you are: close, restart or kill the owner's open editor without being asked
+  (it runs from the same electron.exe as the test copy, so never kill by name: only a process
+  whose command line you read); open the owner's real project file in the test copy (Live sync
+  saves into it; a copy of the file is fine); download anything without asking first with
+  name, source and size; commit or push without being asked (a push is a publication, and it
+  is typed into the owner's own terminal); handle a password or a token; relink, move or delete
+  footage; change the owner's shortcuts, presets, saved rules or settings unasked.
+- A COMMIT carries the repository's own no-reply identity (set with `git config --local`; do
+  not set another) and a `Co-Authored-By` line naming the AI that wrote it, so the history
+  shows which of you did what.
+- BEFORE YOU SAY SOMETHING IS DONE: `npx tsc --noEmit -p tsconfig.json` clean, a suite for the
+  new thing, the whole `node tests/run.mjs` passing (a new suite goes into `ALL` in
+  tests/run.mjs: one was left out once and a full run passed without it), the guide and this
+  file updated, `node packaging/check-public.mjs` clean.
+
+### Cinematic camera in 0.1.15
+
+Start with
+the 3D shot section below for the units and dotted keys. The guide's Camera movement section
+covers operating a shot by hand. A packaged copy includes Guide/Sunset Junction.vedit made
+by packaging/camera-example.mjs. Work on a copy of that example.
+
+- Read getScene {id,time}, movementInfo, getCameraPose and getCameraPresets. Settings and
+  validation are in shared/camera-settings.ts. Prefer a stable subject id. Example calls to
+  the existing action tool, with the shot id substituted and times in timeline seconds
+
+      setCameraRig       {"id":"shot","rig":"steadicam","weight":0.7,"smoothing":0.4}
+      followSubject      {"id":"shot","subject":"s1","responseMs":180,"lookAhead":0.1}
+      setCameraFraming   {"id":"shot","frameX":0.333,"frameY":0.45,"horizon":true}
+      setCameraPath      {"id":"shot","points":[{"time":1,"lens":35},{"time":4,"lens":50}]}
+      getCameraPose      {"id":"shot","time":2.5}
+
+  setCameraMovement, setCameraTarget and setCameraSmoothing merge the same settings.
+  follow controls translation and aim controls orientation. A tripod stays in place.
+  bearing adds to authored orbit. x/y/z changes are offsets from the anchor captured on
+  attachment. Turn off relative for world axes. Selecting a different rig starts from
+  its defaults. clearCameraMovement removes the rig. setCamera still or reset also
+  clears its keys. setCameraPath replace only replaces named tracks.
+- applyCameraPreset {id,name,subject?}, saveCameraPreset {id,name,recipe?,previous?}
+  and deleteCameraPreset {name} operate on a local library. Ask before changing a
+  person's presets. No project depends on the library after application.
+- startCameraRecording {id,range:{start,end}} plays for the person to operate the
+  camera. stopCameraRecording {smoothing,tolerance} prepares a review. Accept with
+  acceptCameraRecording or discard with cancelCameraRecording. A pending take is
+  only visible on the monitor. Other edits cancel it. Accept before export or save.
+- bakeCameraMovement {id,simplify,tolerance,replace} combines the rig with authored
+  camera keys. Get permission before replacing existing camera tracks. It samples
+  at sequence fps through the end, one undo step. Split over 36,000 frames first.
+  bakeFollow {id,subject,responseMs,replace} is a target-only bake on Standard.
+  The regular camera tracks carry the bake. Optional exposure stays separate.
+- Use authoredScene for the editable controls. sceneAt(clip, timelineTime, aspect)
+  is the evaluated camera and scene. CameraBackend.evaluate in shared/camera.ts
+  never reads previous poses. Only immutable data may be reused in its WeakMaps.
+  clip.in minus movement.origin keeps the original phase and movement.span keeps
+  the duration across trims and cuts. Use shotFrame for the final picture, including
+  optics. The same path serves the engine and textImagesFor. A continuously moving
+  scene must never hold the last keyed image. Keep all editor overlays outside it.
+- Tests are camera-test and camera-advanced-test in tests/run.mjs, in addition to
+  scene-test and scenes-test. Run setup-test and filelink-test separately too.
+
 ## Run it
 
 ```

@@ -100,7 +100,7 @@ function timelineText(s) {
       if (c.kind === 'scene' && c.scene) {
         const sc = c.scene
         const keyed = Object.keys(c.keys || {})
-        lines.push(`  [${c.id}] ${sec(c.start)}-${sec(c.start + c.duration)}  3D SHOT${c.name || sc.name ? ` "${c.name || sc.name}"` : ''}  camera orbit ${sc.camera.orbit} rise ${sc.camera.rise} dist ${sc.camera.dist} lens ${sc.camera.lens}  in it: ${sc.subjects.map((x) => `${x.id} ${x.name ? `"${x.name}" ` : ''}${x.kind}`).join(', ') || 'nothing'}${keyed.length ? `  (keyframes on ${keyed.join(', ')})` : ''}${sel}  (getScene says it in full)`)
+        lines.push(`  [${c.id}] ${sec(c.start)}-${sec(c.start + c.duration)}  3D SHOT${c.name || sc.name ? ` "${c.name || sc.name}"` : ''}  ${sc.movement ? sc.movement.rig + ' ' + (sc.movement.subject || '') + ' ' : sc.baked ? 'baked ' : ''}camera orbit ${sc.camera.orbit} rise ${sc.camera.rise} dist ${sc.camera.dist} lens ${sc.camera.lens}  in it: ${sc.subjects.map((x) => `${x.id} ${x.name ? `"${x.name}" ` : ''}${x.kind}`).join(', ') || 'nothing'}${keyed.length ? `  (keyframes on ${keyed.join(', ')})` : ''}${sel}  (getScene says it in full)`)
         continue
       }
       if (c.kind === 'text' && c.text) {
@@ -286,6 +286,16 @@ const ACTIONS_HELP = `Editor actions (times are seconds; they snap to whole fram
                                        a list: those subjects), keeping its angle and lens: use it after building a scene, then look with get_frame.
                                        reset: true = the camera of a new shot, standing still. still: true = take the camera's MOVE away (all its keyframes in the shot) and leave it as it is at time: do that before you frame a shot afresh. A setting that is animated gets a keyframe at time; key: true gives
                                        every setting named a keyframe.
+- getCameraRig / getCameraPose {id?, time?} returns movement, pose, tracks, baked, warning and recording state. getScene includes movementInfo.
+- getCameraPresets {} lists rig ids, paths, field names with ranges/defaults, builtIn and custom recipes.
+- setCameraRig / setCameraMovement {id?, rig, ...settings} standard, tripod, dolly, steadicam, handheld, shoulder, drone, fpv, crane, vehicle, orbit.
+  Settings include responseMs, weight, smoothing, angular, damping, drift, frequency, seed, stabilisation, bank, travel, lift, sweep, maxSpeed (XYZ rail), maxTurn (keyed angles), sensor, dof, breathing, aperture, focus, endFocus, autofocus, samples, shutter, horizon, avoid, clearance, path (keys/linear/curve) and constant (even speed along XYZ).
+- followSubject {id?, subject, follow?, aim?, relative?, bearing?, distance?, height?, responseMs?, lookAhead?, frameX?, frameY?} continuous. Bearing adds degrees to Orbit, height offsets the centre in metres. Follow false + aim true tracks from a fixed viewpoint. Aim false keeps manual orientation.
+  setCameraTarget, setCameraFraming and setCameraSmoothing merge settings the same way. Subject null detaches. Frame coordinates 0.05..0.95 from top left.
+- applyCameraPreset {id?, name, subject?} / saveCameraPreset {id?, name, previous?, recipe?} / deleteCameraPreset {name}. Custom presets are local. Use previous to rename.
+- startCameraRecording {id?, range?:{start,end}} plays a shot for manual operation. stopCameraRecording {smoothing?:0..1,tolerance?,accept?} reviews it. acceptCameraRecording or cancelCameraRecording {}.
+- bakeCameraMovement {id?,replace?,simplify?,tolerance?} samples the combined move into all cam tracks. Existing keys require replace:true. Split over 36000 frames. clearCameraMovement {id?} returns to Standard with the authored keys.
+- bakeFollow {id?,subject,responseMs?,replace?} on a standard camera, replaces only target keys.
 - setCameraPath {id?, points: [{time, orbit?, rise?, dist?, lens?, x?, ...}], ease?, replace?}   a camera MOVE: where it is at several moments (timeline seconds);
                                        it glides between them (ease "inout" = gently away and gently in). A push-in is dist from 10 to 4; an orbit is orbit from
                                        0 to 90; a crane up is rise from 5 to 40.

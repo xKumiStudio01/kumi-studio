@@ -35,7 +35,10 @@ import {
   SphereGeometry,
   WebGLRenderer
 } from 'three'
-import { cameraPose, greyOf, partsOf, NEAR, rgbOf, SceneProps } from '../../shared/scene'
+import type { Clip } from '../../shared/project'
+import { activeMovement, progress } from '../../shared/camera'
+import { movement } from '../../shared/camera-settings'
+import { sceneAt, subjectMiddle, cameraPose, greyOf, partsOf, NEAR, rgbOf, SceneProps } from '../../shared/scene'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any // (three.js is untyped here: see three.d.ts)
@@ -238,7 +241,7 @@ function ready(sc: SceneProps): Built {
 // The picture of a shot, W x H pixels, as it is `local` seconds into its clip (the scene handed in
 // already has its keyframes worked in: sceneAt). The canvas returned is the drawing surface itself:
 // lay it on the picture at once, or copy it (sceneFrame) before the next shot is drawn.
-export function drawScene(W: number, H: number, sc: SceneProps, local = 0): HTMLCanvasElement {
+export function drawScene(W: number, H: number, sc: SceneProps, local = 0, dx = 0, dy = 0, focus = 1): HTMLCanvasElement {
   const r = gl()
   if (!r) return sorry(W, H)
   if (sizeW !== W || sizeH !== H) {
@@ -262,7 +265,17 @@ export function drawScene(W: number, H: number, sc: SceneProps, local = 0): HTML
   cam.lookAt(pose.pos[0] + pose.f[0], pose.pos[1] + pose.f[1], pose.pos[2] + pose.f[2])
   cam.fov = (2 * Math.atan(pose.tanV)) / RAD
   cam.aspect = W / H
+  // Shift the lens in its plane without toe-in. Off-axis projection keeps the
+  // plane of focus stationary. updateProjectionMatrix resets last sample's shift.
   cam.updateProjectionMatrix()
+  if (dx || dy) {
+    cam.position.x += dx*pose.r[0]+dy*pose.u[0]
+    cam.position.y += dx*pose.r[1]+dy*pose.u[1]
+    cam.position.z += dx*pose.r[2]+dy*pose.u[2]
+    cam.projectionMatrix.elements[8] -= dx/(pose.tanH*focus)
+    cam.projectionMatrix.elements[9] -= dy/(pose.tanV*focus)
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+  }
   // the haze that takes the far ground into the sky starts further away when the camera stands far back,
   // so a large set seen whole is not lost in it
   b.scene.fog.near = Math.max(70, sc.camera.dist * 2.5)
@@ -279,6 +292,36 @@ export function drawScene(W: number, H: number, sc: SceneProps, local = 0): HTML
   b.sun.position.set(sc.camera.x + Math.sin(st) * Math.cos(sr) * 90, Math.sin(sr) * 90, sc.camera.z + Math.cos(st) * Math.cos(sr) * 90)
   r.render(b.scene, cam)
   return r.domElement
+}
+
+// The same exposure in the viewer, still requests and export. The sharp path
+// draws once. With optics on, accumulate subframes onto one reusable surface.
+let exposure: HTMLCanvasElement | undefined
+export function shotFrame(W: number, H: number, c: Clip, t: number, fps: number) {
+  const sc = sceneAt(c,t,W/H)
+  const m = activeMovement(sc) || (sc.exposure && movement(sc.exposure))
+  if (!m || (!m.dof && !m.shutter)) return drawScene(W,H,sc,t-c.start)
+  exposure ||= document.createElement('canvas')
+  if (exposure.width !== W || exposure.height !== H) { exposure.width = W; exposure.height = H }
+  const ctx = exposure.getContext('2d')!
+  const n = m.samples
+  const who = m.autofocus && sc.subjects.find(s => s.id === m.subject && !s.hidden)
+  let focus = m.focus + (m.endFocus-m.focus)*progress(c,m,t-c.start)
+  if (who) {
+    const p = cameraPose(sc.camera,W/H,t-c.start)
+    focus = Math.max(.1,subjectMiddle(who).reduce((z,v,j)=>z+(v-p.pos[j])*p.f[j],0))
+  }
+  for (let i=0;i<n;i++) {
+    const u = (i+.5)/n
+    const time = t+(u-.5)*m.shutter/(360*fps)
+    const sample = m.shutter ? sceneAt(c,time,W/H) : sc
+    const radius = m.dof ? Math.sqrt(u)*sample.camera.lens*m.sensor/(36*2000*m.aperture) : 0
+    const angle = i*2.39996323
+    ctx.globalAlpha = 1/(i+1)
+    ctx.drawImage(drawScene(W,H,sample,time-c.start,radius*Math.cos(angle),radius*Math.sin(angle),focus),0,0)
+  }
+  ctx.globalAlpha = 1
+  return exposure
 }
 
 // The same picture on a canvas of its own (for the export, which keeps it while the next one is drawn).
